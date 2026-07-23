@@ -29,6 +29,17 @@ export function AnalysisSidebar({ ra, banner, search }: Props) {
         </>
       )}
       <SlopeLegend />
+      <footer className="sidebar-footer">
+        지도·검색 데이터 ©{' '}
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+          OpenStreetMap
+        </a>{' '}
+        contributors (Nominatim) · Kakao · 고도 데이터 ©{' '}
+        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+          Open-Meteo
+        </a>{' '}
+        (Copernicus DEM)
+      </footer>
     </aside>
   )
 }

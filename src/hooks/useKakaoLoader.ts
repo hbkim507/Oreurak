@@ -43,7 +43,11 @@ export function useKakaoLoader(): KakaoLoaderStatus {
       if (window.kakao?.maps) window.kakao.maps.load(() => setStatus('ready'))
       else setStatus('failed')
     }
-    const onError = () => setStatus('failed')
+    const onError = () => {
+      // 실패한 스크립트를 제거해, 키/도메인 수정 후 페이지 재진입 시 재시도되게 함
+      script?.remove()
+      setStatus('failed')
+    }
 
     script.addEventListener('load', onLoad)
     script.addEventListener('error', onError)

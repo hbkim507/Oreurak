@@ -52,6 +52,29 @@ VITE_TMAP_APP_KEY=    # openapi.sk.com > T-map API appKey
 
 사이드바에서 `초기화` / `출발 ↔ 도착 바꾸기` 사용 가능
 
+## 배포 (Cloudflare Pages)
+
+프로덕션: https://oreurak-cvl.pages.dev/
+
+- 빌드 명령: `npm run build`, 출력 디렉토리: `dist`
+- **환경변수 설정** (Cloudflare 대시보드 > Pages 프로젝트 > Settings > Environment variables):
+  - `VITE_KAKAO_MAP_KEY` — 빌드 시 번들에 포함됨 (Kakao JS 키는 도메인 제한으로 보호되는
+    공개용 키라 노출되어도 안전). 설정 후 **재배포 필요**
+  - `TMAP_APP_KEY` (Secret) — `functions/api/tmap-route.js` 프록시가 서버에서만 사용.
+    `VITE_` 접두사 **없이** 등록해야 번들에 노출되지 않음
+- **Kakao Developers > 플랫폼 > Web**에 배포 도메인(`https://oreurak-cvl.pages.dev`) 등록 필요
+- SPA 라우팅: Cloudflare Pages는 404.html이 없으면 자동으로 index.html 폴백을 제공하므로
+  별도 설정 불필요 (`/tmap` 새로고침 정상 동작)
+- `functions/` 폴더는 배포 시 자동으로 서버리스 함수(`/api/tmap-route`)로 인식됨
+
+### T-map 키 동작 방식
+
+| 환경 | 방식 |
+|---|---|
+| 프로덕션 | 프론트 → `/api/tmap-route` 프록시 → SK API (키는 서버 Secret) |
+| 로컬 `npm run dev` | `.env.local`의 `VITE_TMAP_APP_KEY`로 직접 호출 |
+| 로컬 `wrangler pages dev` | 프록시 포함 전체 스택 로컬 실행 (`TMAP_APP_KEY`는 `.dev.vars`에) |
+
 ## 분석 방식 요약
 
 - 경로를 약 40m 간격(최대 300 표본)으로 리샘플링 후 Open-Meteo 고도 API 조회
