@@ -1,4 +1,4 @@
-import { useRouteAnalysis } from '../hooks/useRouteAnalysis'
+import { MAX_WAYPOINTS, useRouteAnalysis } from '../hooks/useRouteAnalysis'
 import { useKakaoLoader } from '../hooks/useKakaoLoader'
 import { tmapProvider } from '../providers/tmapProvider'
 import { kakaoGeocoder } from '../lib/geocode'
@@ -6,16 +6,18 @@ import { KakaoRouteMap } from '../components/kakao/KakaoRouteMap'
 import { ApiKeyGuide } from '../components/kakao/ApiKeyGuide'
 import { AnalysisSidebar } from '../components/AnalysisSidebar'
 import { SearchPanel } from '../components/SearchPanel'
-import type { LngLat } from '../types'
 
 export function TmapPage() {
   const kakaoStatus = useKakaoLoader()
-  const hasTmapKey = Boolean(import.meta.env.VITE_TMAP_APP_KEY)
   const ra = useRouteAnalysis(tmapProvider)
+
+  // 로컬 vite dev에서 VITE_TMAP_APP_KEY가 없으면 직접 호출도, 프록시(/api)도 없을 수 있어 안내만 표시.
+  // 프로덕션(Cloudflare Pages)에서는 서버리스 프록시가 키를 대신 들고 있으므로 항상 활성화.
+  const devWithoutTmapKey = import.meta.env.DEV && !import.meta.env.VITE_TMAP_APP_KEY
 
   // Kakao 키 자체가 없으면 지도를 띄울 수 없으므로 전체 안내 페이지
   if (kakaoStatus === 'no-key') {
-    return <ApiKeyGuide missingKakao missingTmap={!hasTmapKey} />
+    return <ApiKeyGuide missingKakao missingTmap={devWithoutTmapKey} />
   }
 
   if (kakaoStatus === 'failed') {
@@ -23,13 +25,25 @@ export function TmapPage() {
       <div className="api-key-guide">
         <h2>Kakao 지도를 불러오지 못했습니다</h2>
         <section>
+          <h3>원인 확인 방법</h3>
           <ol>
-            <li>VITE_KAKAO_MAP_KEY가 올바른 JavaScript 키인지 확인해 주세요.</li>
             <li>
-              Kakao Developers의 <strong>플랫폼 → Web</strong>에{' '}
-              <code>http://localhost:5173</code> 도메인이 등록되어 있는지 확인해 주세요.
+              브라우저 개발자도구(F12) → Network 탭에서 <code>sdk.js</code> 요청의 상태
+              코드와 <strong>Response 본문 메시지</strong>를 확인하세요.
             </li>
-            <li>수정 후 dev 서버를 재시작하고 새로고침해 주세요.</li>
+            <li>
+              <code>domain mismatched</code>: 현재 접속 도메인이 Kakao 콘솔의{' '}
+              <strong>Web 도메인 목록</strong>에 없는 것입니다. 접속 주소(프로토콜·호스트·
+              포트)와 등록값이 정확히 일치해야 하며, 콘솔 개편 후에는 등록 메뉴 위치가
+              바뀌었을 수 있습니다.
+            </li>
+            <li>
+              <code>invalid app key</code>: VITE_KAKAO_MAP_KEY가 JavaScript 키가 맞는지,
+              공백 없이 들어갔는지 확인 후 dev 서버를 재시작하세요.
+            </li>
+            <li>
+              <code>disabled ... service</code>: 콘솔에서 카카오맵 사용 설정을 ON 하세요.
+            </li>
           </ol>
         </section>
       </div>
@@ -50,20 +64,20 @@ export function TmapPage() {
     )
   }
 
-  // T-map 키가 없으면 지도는 보이되 경로 탐색 클릭은 비활성화
-  const handleClick = (p: LngLat) => {
-    if (!hasTmapKey) return
-    ra.handleMapClick(p)
-  }
-
   return (
     <div className="page">
       <div className="map-area">
         <KakaoRouteMap
           start={ra.start}
           end={ra.end}
+          waypoints={ra.waypoints}
+          pending={ra.pending}
           analysis={ra.analysis}
-          onMapClick={handleClick}
+          canAddWaypoint={ra.waypoints.length < MAX_WAYPOINTS}
+          onMapClick={ra.handleMapClick}
+          onChoosePending={ra.choosePending}
+          onCancelPending={ra.cancelPending}
+          onRemoveWaypoint={ra.removeWaypoint}
         />
       </div>
       <AnalysisSidebar
@@ -71,19 +85,15 @@ export function TmapPage() {
         search={
           <SearchPanel
             geocoder={kakaoGeocoder}
-            disabled={!hasTmapKey}
             onSelect={(kind, place) => ra.setPoint(kind, place.lngLat)}
           />
         }
         banner={
-          !hasTmapKey ? (
+          devWithoutTmapKey ? (
             <div className="guide-warning-banner">
-              T-map 앱 키(VITE_TMAP_APP_KEY)가 없어 경로 탐색이 비활성화되어 있습니다.{' '}
-              <code>.env.local</code>에 키를 추가하고 dev 서버를 재시작해 주세요. (
-              <a href="https://openapi.sk.com" target="_blank" rel="noreferrer">
-                openapi.sk.com
-              </a>
-              에서 발급)
+              로컬 개발 중이며 T-map 키가 없습니다. <code>.env.local</code>에
+              VITE_TMAP_APP_KEY를 설정하거나, <code>wrangler pages dev</code>로 실행해
+              프록시(/api/tmap-route)를 사용하세요.
             </div>
           ) : undefined
         }

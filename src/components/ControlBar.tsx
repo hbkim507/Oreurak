@@ -7,12 +7,12 @@ interface Props {
 }
 
 const HINTS: Record<AnalysisStatus, string> = {
-  idle: '지도를 클릭하거나 장소를 검색해 출발지를 선택하세요.',
-  'awaiting-end': '도착지를 클릭하거나 검색으로 선택하세요.',
+  idle: '지도를 클릭한 뒤 출발·경유·도착 중 선택하거나, 장소를 검색하세요.',
+  'awaiting-end': '출발지와 도착지가 모두 지정되면 분석이 시작됩니다.',
   routing: '경로를 탐색하고 있습니다...',
   'fetching-elevation': '고도 데이터를 분석하고 있습니다...',
-  done: '분석 완료! 지도를 다시 클릭하면 새 출발지가 됩니다.',
-  error: '지도를 클릭하면 새 출발지로 다시 시작합니다.',
+  done: '분석 완료! 지도를 클릭해 지점을 바꾸거나 경유지를 추가해 보세요.',
+  error: '지도를 클릭해 지점을 다시 지정해 보세요.',
 }
 
 export function ControlBar({ status, onReset, onSwap }: Props) {

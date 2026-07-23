@@ -1,4 +1,4 @@
-import { useRouteAnalysis } from '../hooks/useRouteAnalysis'
+import { MAX_WAYPOINTS, useRouteAnalysis } from '../hooks/useRouteAnalysis'
 import { osrmProvider } from '../providers/osrmProvider'
 import { nominatimGeocoder } from '../lib/geocode'
 import { OsmRouteMap } from '../components/osm/OsmRouteMap'
@@ -14,8 +14,14 @@ export function OsmPage() {
         <OsmRouteMap
           start={ra.start}
           end={ra.end}
+          waypoints={ra.waypoints}
+          pending={ra.pending}
           analysis={ra.analysis}
+          canAddWaypoint={ra.waypoints.length < MAX_WAYPOINTS}
           onMapClick={ra.handleMapClick}
+          onChoosePending={ra.choosePending}
+          onCancelPending={ra.cancelPending}
+          onRemoveWaypoint={ra.removeWaypoint}
         />
       </div>
       <AnalysisSidebar

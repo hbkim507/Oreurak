@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { LngLat, RouteAnalysis } from '../../types'
+import type { LngLat, PointKind, RouteAnalysis } from '../../types'
 import { SLOPE_COLORS, groupSegmentsByBucket } from '../../lib/analysis'
 
 /* Kakao SDK는 전역 객체로 제공되어 타입 정의가 없으므로 any로 다룬다. */
@@ -7,19 +7,93 @@ import { SLOPE_COLORS, groupSegmentsByBucket } from '../../lib/analysis'
 
 const SEOUL_CENTER = { lat: 37.5665, lng: 126.978 }
 
+// 핀 구조: 라벨(24px) + 스템(5px) + 위치 점(12px) = 총 41px.
+// 점의 중심(y=35)이 실제 좌표에 오도록 yAnchor를 잡는다.
+const PIN_Y_ANCHOR = 35 / 41
+
 interface Props {
   start: LngLat | null
   end: LngLat | null
+  waypoints: LngLat[]
+  pending: LngLat | null
   analysis: RouteAnalysis | null
+  canAddWaypoint: boolean
   onMapClick(p: LngLat): void
+  onChoosePending(kind: PointKind): void
+  onCancelPending(): void
+  onRemoveWaypoint(index: number): void
 }
 
-function pinContent(kind: 'start' | 'end'): string {
-  const label = kind === 'start' ? '출발' : '도착'
-  return `<div class="kakao-pin-wrap"><div class="map-pin ${kind}">${label}</div></div>`
+function pinEl(kind: PointKind, label: string, onClick?: () => void): HTMLElement {
+  const wrap = document.createElement('div')
+  wrap.className = 'map-pin-wrap'
+  wrap.innerHTML =
+    `<div class="map-pin ${kind}">${label}</div>` +
+    `<div class="map-pin-stem ${kind}"></div>` +
+    `<div class="map-pin-dot ${kind}"></div>`
+  if (onClick) {
+    wrap.style.cursor = 'pointer'
+    wrap.title = '클릭하면 경유지가 삭제됩니다'
+    wrap.onclick = (e) => {
+      e.stopPropagation()
+      onClick()
+    }
+  }
+  return wrap
 }
 
-export function KakaoRouteMap({ start, end, analysis, onMapClick }: Props) {
+function chooserEl(
+  canAddWaypoint: boolean,
+  onChoose: (kind: PointKind) => void,
+  onCancel: () => void,
+): HTMLElement {
+  const el = document.createElement('div')
+  el.className = 'point-chooser kakao-chooser'
+  el.onclick = (e) => e.stopPropagation()
+
+  const items: Array<[PointKind, string]> = [
+    ['start', '출발'],
+    ['waypoint', '경유'],
+    ['end', '도착'],
+  ]
+  for (const [kind, label] of items) {
+    const btn = document.createElement('button')
+    btn.className = `chooser-btn ${kind}`
+    btn.textContent = label
+    if (kind === 'waypoint' && !canAddWaypoint) {
+      btn.disabled = true
+      btn.title = '경유지는 최대 5개까지 추가할 수 있습니다'
+    }
+    btn.onclick = (e) => {
+      e.stopPropagation()
+      onChoose(kind)
+    }
+    el.appendChild(btn)
+  }
+
+  const close = document.createElement('button')
+  close.className = 'chooser-close'
+  close.textContent = '✕'
+  close.onclick = (e) => {
+    e.stopPropagation()
+    onCancel()
+  }
+  el.appendChild(close)
+  return el
+}
+
+export function KakaoRouteMap({
+  start,
+  end,
+  waypoints,
+  pending,
+  analysis,
+  canAddWaypoint,
+  onMapClick,
+  onChoosePending,
+  onCancelPending,
+  onRemoveWaypoint,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<any>(null)
   const overlaysRef = useRef<any[]>([])
@@ -42,7 +116,7 @@ export function KakaoRouteMap({ start, end, analysis, onMapClick }: Props) {
     mapRef.current = map
   }, [])
 
-  // 마커·폴리라인 다시 그리기
+  // 마커·폴리라인·선택 팝업 다시 그리기
   useEffect(() => {
     const kakao = (window as any).kakao
     const map = mapRef.current
@@ -57,19 +131,35 @@ export function KakaoRouteMap({ start, end, analysis, onMapClick }: Props) {
       overlaysRef.current.push(overlay)
     }
 
-    if (start) {
+    const addPin = (p: LngLat, el: HTMLElement) =>
       add(
         new kakao.maps.CustomOverlay({
-          position: new kakao.maps.LatLng(start.lat, start.lng),
-          content: pinContent('start'),
+          position: new kakao.maps.LatLng(p.lat, p.lng),
+          content: el,
+          xAnchor: 0.5,
+          yAnchor: PIN_Y_ANCHOR,
         }),
       )
-    }
-    if (end) {
+
+    if (start) addPin(start, pinEl('start', '출발'))
+    if (end) addPin(end, pinEl('end', '도착'))
+    waypoints.forEach((w, i) =>
+      addPin(
+        w,
+        pinEl('waypoint', waypoints.length > 1 ? `경유${i + 1}` : '경유', () =>
+          onRemoveWaypoint(i),
+        ),
+      ),
+    )
+
+    if (pending) {
       add(
         new kakao.maps.CustomOverlay({
-          position: new kakao.maps.LatLng(end.lat, end.lng),
-          content: pinContent('end'),
+          position: new kakao.maps.LatLng(pending.lat, pending.lng),
+          content: chooserEl(canAddWaypoint, onChoosePending, onCancelPending),
+          xAnchor: 0.5,
+          yAnchor: 1,
+          zIndex: 10,
         }),
       )
     }
@@ -85,7 +175,26 @@ export function KakaoRouteMap({ start, end, analysis, onMapClick }: Props) {
           }),
         )
       }
+    }
+  }, [
+    start,
+    end,
+    waypoints,
+    pending,
+    analysis,
+    canAddWaypoint,
+    onChoosePending,
+    onCancelPending,
+    onRemoveWaypoint,
+  ])
 
+  // 지도 이동 — pending(선택 팝업) 변화에는 반응하지 않도록 분리
+  useEffect(() => {
+    const kakao = (window as any).kakao
+    const map = mapRef.current
+    if (!map || !kakao?.maps) return
+
+    if (analysis) {
       // 경로 전체가 보이도록 범위 조정
       if (analysis.samples.length >= 2) {
         const bounds = new kakao.maps.LatLngBounds()

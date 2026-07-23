@@ -1,5 +1,8 @@
 export type LngLat = { lng: number; lat: number }
 
+/** 지도 클릭 시 선택하는 지점 종류 */
+export type PointKind = 'start' | 'waypoint' | 'end'
+
 export interface RouteResult {
   /** 출발→도착 전체 경로 좌표 (연속 중복 제거됨) */
   coords: LngLat[]
@@ -11,7 +14,8 @@ export interface RouteProvider {
   id: 'osrm' | 'tmap'
   /** 에러 메시지 등에 쓰이는 표시 이름 */
   name: string
-  getRoute(start: LngLat, end: LngLat, opts?: { signal?: AbortSignal }): Promise<RouteResult>
+  /** points: [출발, ...경유, 도착] — 최소 2개 */
+  getRoute(points: LngLat[], opts?: { signal?: AbortSignal }): Promise<RouteResult>
 }
 
 export interface SamplePoint {

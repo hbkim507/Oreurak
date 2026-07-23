@@ -1,7 +1,9 @@
 import type { LngLat, RouteProvider, RouteResult } from '../types'
 import { dedupeCoords } from '../lib/geo'
 
-const API_URL = 'https://apis.openapi.sk.com/tmap/routes/pedestrian?version=1'
+const DIRECT_URL = 'https://apis.openapi.sk.com/tmap/routes/pedestrian?version=1'
+// Cloudflare Pages Function 프록시 (functions/api/tmap-route.js) — appKey를 번들에 노출하지 않음
+const PROXY_URL = '/api/tmap-route'
 
 interface TmapFeature {
   geometry: { type: 'Point' | 'LineString'; coordinates: number[] | [number, number][] }
@@ -12,27 +14,34 @@ export const tmapProvider: RouteProvider = {
   id: 'tmap',
   name: 'T-map 보행자 경로',
 
-  async getRoute(
-    start: LngLat,
-    end: LngLat,
-    opts?: { signal?: AbortSignal },
-  ): Promise<RouteResult> {
-    const appKey = import.meta.env.VITE_TMAP_APP_KEY as string | undefined
-    if (!appKey) {
-      throw new Error('T-map 앱 키가 설정되지 않았습니다. .env.local의 VITE_TMAP_APP_KEY를 확인해 주세요.')
-    }
+  async getRoute(points: LngLat[], opts?: { signal?: AbortSignal }): Promise<RouteResult> {
+    const start = points[0]
+    const end = points[points.length - 1]
+    // T-map 경유지: "lng,lat_lng,lat" 형식의 passList (최대 5개)
+    const vias = points.slice(1, -1)
+
+    // 로컬 개발 편의: VITE_TMAP_APP_KEY가 있으면 SK API 직접 호출.
+    // 없으면(프로덕션) 같은 도메인의 서버리스 프록시 사용.
+    const devKey = import.meta.env.VITE_TMAP_APP_KEY
+    const useProxy = !devKey
+
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    if (!useProxy) headers.appKey = devKey
 
     let res: Response
     try {
-      res = await fetch(API_URL, {
+      res = await fetch(useProxy ? PROXY_URL : DIRECT_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', appKey },
+        headers,
         signal: opts?.signal,
         body: JSON.stringify({
           startX: String(start.lng),
           startY: String(start.lat),
           endX: String(end.lng),
           endY: String(end.lat),
+          ...(vias.length
+            ? { passList: vias.map((p) => `${p.lng},${p.lat}`).join('_') }
+            : {}),
           reqCoordType: 'WGS84GEO',
           resCoordType: 'WGS84GEO',
           // T-map 필수 파라미터 (URL 인코딩된 UTF-8 요구)
@@ -45,8 +54,18 @@ export const tmapProvider: RouteProvider = {
       throw new Error('T-map 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.')
     }
 
+    if (useProxy && (res.status === 404 || res.status === 405)) {
+      throw new Error(
+        'T-map 프록시(/api/tmap-route)를 찾을 수 없습니다. 로컬에서는 .env.local에 ' +
+          'VITE_TMAP_APP_KEY를 설정하거나 wrangler pages dev로 실행해 주세요.',
+      )
+    }
     if (res.status === 401 || res.status === 403) {
-      throw new Error('T-map 앱 키가 유효하지 않습니다. .env.local의 VITE_TMAP_APP_KEY를 확인해 주세요.')
+      throw new Error(
+        useProxy
+          ? 'T-map 앱 키가 유효하지 않습니다. Cloudflare Pages의 TMAP_APP_KEY 환경변수를 확인해 주세요.'
+          : 'T-map 앱 키가 유효하지 않습니다. .env.local의 VITE_TMAP_APP_KEY를 확인해 주세요.',
+      )
     }
     if (!res.ok) {
       let message = ''

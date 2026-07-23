@@ -7,14 +7,10 @@ export const osrmProvider: RouteProvider = {
   id: 'osrm',
   name: 'OSRM 보행 경로',
 
-  async getRoute(
-    start: LngLat,
-    end: LngLat,
-    opts?: { signal?: AbortSignal },
-  ): Promise<RouteResult> {
-    const url =
-      `${BASE_URL}/${start.lng},${start.lat};${end.lng},${end.lat}` +
-      `?overview=full&geometries=geojson&steps=false`
+  async getRoute(points: LngLat[], opts?: { signal?: AbortSignal }): Promise<RouteResult> {
+    // OSRM은 세미콜론으로 구분한 좌표열로 경유지를 지원한다
+    const coordPath = points.map((p) => `${p.lng},${p.lat}`).join(';')
+    const url = `${BASE_URL}/${coordPath}?overview=full&geometries=geojson&steps=false`
 
     let res: Response
     try {

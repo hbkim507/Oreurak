@@ -431,9 +431,138 @@ body {
   background: #e0342b;
 }
 
-/* Kakao CustomOverlay용 라벨 (같은 스타일 재사용) */
-.kakao-pin-wrap {
-  transform: translateY(-14px);
+.map-pin.waypoint {
+  background: #2563eb;
+}
+
+/* 라벨 + 스템 + 정확한 위치 점 (Leaflet divIcon과 Kakao CustomOverlay 공용)
+   높이: 라벨 24 + 스템 5 + 점 12 = 41px, 점 중심 y = 35px */
+.map-pin-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 44px;
+}
+
+.map-pin-stem {
+  width: 2px;
+  height: 5px;
+}
+
+.map-pin-stem.start {
+  background: #22a559;
+}
+
+.map-pin-stem.end {
+  background: #e0342b;
+}
+
+.map-pin-stem.waypoint {
+  background: #2563eb;
+}
+
+.map-pin-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.map-pin-dot.start {
+  background: #22a559;
+}
+
+.map-pin-dot.end {
+  background: #e0342b;
+}
+
+.map-pin-dot.waypoint {
+  background: #2563eb;
+}
+
+/* ---------- 지도 클릭 시 출발/경유/도착 선택 팝업 ---------- */
+.point-chooser {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chooser-btn {
+  border: none;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chooser-btn.start {
+  background: #22a559;
+}
+
+.chooser-btn.waypoint {
+  background: #2563eb;
+}
+
+.chooser-btn.end {
+  background: #e0342b;
+}
+
+.chooser-btn:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.chooser-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Leaflet 팝업 여백 조정 */
+.point-chooser-popup .leaflet-popup-content {
+  margin: 10px 12px;
+}
+
+.point-chooser-popup .leaflet-popup-content-wrapper {
+  border-radius: 8px;
+}
+
+/* Kakao CustomOverlay는 팝업 프레임이 없으므로 자체 박스 스타일 사용 */
+.kakao-chooser {
+  background: #fff;
+  border-radius: 8px;
+  padding: 8px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  transform: translateY(-10px);
+}
+
+.chooser-close {
+  border: none;
+  background: transparent;
+  color: #888;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 4px;
+}
+
+.chooser-close:hover {
+  color: #333;
+}
+
+/* ---------- 사이드바 푸터 (attribution) ---------- */
+.sidebar-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--color-text-sub);
+  border-top: 1px solid var(--color-border);
+}
+
+.sidebar-footer a {
+  color: var(--color-text-sub);
 }
 
 /* ---------- API 키 안내 ---------- */

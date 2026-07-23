@@ -1,33 +1,55 @@
 import { useEffect } from 'react'
-import { MapContainer, Marker, Polyline, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import {
+  MapContainer,
+  Marker,
+  Polyline,
+  Popup,
+  TileLayer,
+  useMap,
+  useMapEvents,
+} from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import type { LngLat, RouteAnalysis } from '../../types'
+import type { LngLat, PointKind, RouteAnalysis } from '../../types'
 import { SLOPE_COLORS, groupSegmentsByBucket } from '../../lib/analysis'
 
 const SEOUL_CENTER: [number, number] = [37.5665, 126.978]
 
+// 핀 구조: 라벨(24px) + 스템(5px) + 위치 점(12px) = 총 41px.
+// 점의 중심(y=35)이 실제 좌표에 오도록 앵커를 잡는다.
+const PIN_SIZE: [number, number] = [44, 41]
+const PIN_ANCHOR: [number, number] = [22, 35]
+
 // Vite에서 Leaflet 기본 마커 아이콘 에셋이 깨지는 문제를 피하기 위해
 // divIcon 기반 한국어 라벨 마커를 사용한다.
-const startIcon = L.divIcon({
-  className: '',
-  html: '<div class="map-pin start">출발</div>',
-  iconSize: [44, 24],
-  iconAnchor: [22, 24],
-})
+function pinIcon(kind: PointKind, label: string, title?: string) {
+  return L.divIcon({
+    className: '',
+    html:
+      `<div class="map-pin-wrap"${title ? ` title="${title}"` : ''}>` +
+      `<div class="map-pin ${kind}">${label}</div>` +
+      `<div class="map-pin-stem ${kind}"></div>` +
+      `<div class="map-pin-dot ${kind}"></div>` +
+      `</div>`,
+    iconSize: PIN_SIZE,
+    iconAnchor: PIN_ANCHOR,
+  })
+}
 
-const endIcon = L.divIcon({
-  className: '',
-  html: '<div class="map-pin end">도착</div>',
-  iconSize: [44, 24],
-  iconAnchor: [22, 24],
-})
+const startIcon = pinIcon('start', '출발')
+const endIcon = pinIcon('end', '도착')
 
 interface Props {
   start: LngLat | null
   end: LngLat | null
+  waypoints: LngLat[]
+  pending: LngLat | null
   analysis: RouteAnalysis | null
+  canAddWaypoint: boolean
   onMapClick(p: LngLat): void
+  onChoosePending(kind: PointKind): void
+  onCancelPending(): void
+  onRemoveWaypoint(index: number): void
 }
 
 function ClickHandler({ onMapClick }: { onMapClick(p: LngLat): void }) {
@@ -69,7 +91,18 @@ function PanToPoint({
   return null
 }
 
-export function OsmRouteMap({ start, end, analysis, onMapClick }: Props) {
+export function OsmRouteMap({
+  start,
+  end,
+  waypoints,
+  pending,
+  analysis,
+  canAddWaypoint,
+  onMapClick,
+  onChoosePending,
+  onCancelPending,
+  onRemoveWaypoint,
+}: Props) {
   const runs = analysis ? groupSegmentsByBucket(analysis.segments) : []
 
   return (
@@ -84,6 +117,45 @@ export function OsmRouteMap({ start, end, analysis, onMapClick }: Props) {
 
       {start && <Marker position={[start.lat, start.lng]} icon={startIcon} />}
       {end && <Marker position={[end.lat, end.lng]} icon={endIcon} />}
+      {waypoints.map((w, i) => (
+        <Marker
+          key={`${w.lat},${w.lng}`}
+          position={[w.lat, w.lng]}
+          icon={pinIcon(
+            'waypoint',
+            waypoints.length > 1 ? `경유${i + 1}` : '경유',
+            '클릭하면 경유지가 삭제됩니다',
+          )}
+          eventHandlers={{ click: () => onRemoveWaypoint(i) }}
+        />
+      ))}
+
+      {pending && (
+        <Popup
+          position={[pending.lat, pending.lng]}
+          closeOnClick={false}
+          autoClose={false}
+          className="point-chooser-popup"
+          eventHandlers={{ remove: onCancelPending }}
+        >
+          <div className="point-chooser">
+            <button className="chooser-btn start" onClick={() => onChoosePending('start')}>
+              출발
+            </button>
+            <button
+              className="chooser-btn waypoint"
+              disabled={!canAddWaypoint}
+              title={canAddWaypoint ? undefined : '경유지는 최대 5개까지 추가할 수 있습니다'}
+              onClick={() => onChoosePending('waypoint')}
+            >
+              경유
+            </button>
+            <button className="chooser-btn end" onClick={() => onChoosePending('end')}>
+              도착
+            </button>
+          </div>
+        </Popup>
+      )}
 
       {runs.map((run, i) => (
         <Polyline
