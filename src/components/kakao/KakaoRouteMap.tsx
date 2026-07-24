@@ -24,9 +24,26 @@ interface Props {
   onRemoveWaypoint(index: number): void
 }
 
+/**
+ * 오버레이 내부에서 시작된 이벤트가 지도 click으로 이어지지 않게 한다.
+ * Kakao 지도는 click을 mousedown/mouseup으로 자체 합성하므로 DOM
+ * stopPropagation만으로는 막히지 않고, preventMap() 호출이 필요하다.
+ * (막지 않으면 팝업 버튼을 눌러도 지도 click이 먼저 발생해 pending이
+ *  갱신되고, 그 리렌더로 버튼이 제거되어 선택이 무시된다.)
+ */
+function swallowMapEvents(el: HTMLElement) {
+  for (const type of ['mousedown', 'touchstart']) {
+    el.addEventListener(type, (e) => {
+      e.stopPropagation()
+      ;(window as any).kakao?.maps?.event?.preventMap?.()
+    })
+  }
+}
+
 function pinEl(kind: PointKind, label: string, onClick?: () => void): HTMLElement {
   const wrap = document.createElement('div')
   wrap.className = 'map-pin-wrap'
+  swallowMapEvents(wrap)
   wrap.innerHTML =
     `<div class="map-pin ${kind}">${label}</div>` +
     `<div class="map-pin-stem ${kind}"></div>` +
@@ -50,6 +67,7 @@ function chooserEl(
   const el = document.createElement('div')
   el.className = 'point-chooser kakao-chooser'
   el.onclick = (e) => e.stopPropagation()
+  swallowMapEvents(el)
 
   const items: Array<[PointKind, string]> = [
     ['start', '출발'],
