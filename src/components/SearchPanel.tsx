@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Geocoder, PlaceResult } from '../lib/geocode'
 
 interface RowProps {
@@ -6,15 +6,24 @@ interface RowProps {
   label: string
   geocoder: Geocoder
   disabled?: boolean
+  /** 지도 클릭 등 외부에서 지정된 지점의 표시 텍스트 — 바뀌면 입력창에 반영 */
+  externalValue: string | null
   onSelect(kind: 'start' | 'end', place: PlaceResult): void
 }
 
-function SearchRow({ kind, label, geocoder, disabled, onSelect }: RowProps) {
+function SearchRow({ kind, label, geocoder, disabled, externalValue, onSelect }: RowProps) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<PlaceResult[] | null>(null)
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+
+  // 지도 클릭·역지오코딩·스왑·초기화로 값이 바뀌면 입력창에 동기화
+  useEffect(() => {
+    setQuery(externalValue ?? '')
+    setResults(null)
+    setError(null)
+  }, [externalValue])
 
   const runSearch = async () => {
     const q = query.trim()
@@ -90,11 +99,14 @@ function SearchRow({ kind, label, geocoder, disabled, onSelect }: RowProps) {
 interface Props {
   geocoder: Geocoder
   disabled?: boolean
+  /** 출발/도착 입력창에 표시할 외부 지정 값 (지도 클릭 주소 등) */
+  startValue?: string | null
+  endValue?: string | null
   onSelect(kind: 'start' | 'end', place: PlaceResult): void
 }
 
 /** 장소 이름 검색으로 출발지/도착지를 지정하는 패널 (지도 클릭과 병행 사용 가능) */
-export function SearchPanel({ geocoder, disabled, onSelect }: Props) {
+export function SearchPanel({ geocoder, disabled, startValue, endValue, onSelect }: Props) {
   return (
     <div className="search-panel">
       <SearchRow
@@ -102,6 +114,7 @@ export function SearchPanel({ geocoder, disabled, onSelect }: Props) {
         label="출발지 검색 (예: 명동역)"
         geocoder={geocoder}
         disabled={disabled}
+        externalValue={startValue ?? null}
         onSelect={onSelect}
       />
       <SearchRow
@@ -109,6 +122,7 @@ export function SearchPanel({ geocoder, disabled, onSelect }: Props) {
         label="도착지 검색 (예: N서울타워)"
         geocoder={geocoder}
         disabled={disabled}
+        externalValue={endValue ?? null}
         onSelect={onSelect}
       />
     </div>

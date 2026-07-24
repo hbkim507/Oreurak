@@ -16,10 +16,10 @@ export const SLOPE_COLORS: Record<SlopeBucket, string> = {
 }
 
 export const SLOPE_BUCKET_LABELS: Record<SlopeBucket, string> = {
-  flat: '완만 (<3%)',
-  moderate: '보통 (3–8%)',
-  steep: '가파름 (8–15%)',
-  verySteep: '매우 가파름 (>15%)',
+  flat: '완만·내리막 (<2%)',
+  moderate: '오르막 보통 (2–8%)',
+  steep: '오르막 가파름 (8–15%)',
+  verySteep: '오르막 매우 가파름 (>15%)',
 }
 
 export const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
@@ -39,10 +39,11 @@ export const DIFFICULTY_COLORS: Record<DifficultyLevel, string> = {
 }
 
 export function classifySlope(slopePercent: number): SlopeBucket {
-  const s = Math.abs(slopePercent)
-  if (s < 3) return 'flat'
-  if (s < 8) return 'moderate'
-  if (s < 15) return 'steep'
+  // 진행 방향(직전 지점 기준) 오르막만 경사 단계로 구분하고,
+  // 내리막(음수 경사)은 항상 '완만'(초록)으로 표시한다.
+  if (slopePercent < 2) return 'flat'
+  if (slopePercent < 8) return 'moderate'
+  if (slopePercent < 15) return 'steep'
   return 'verySteep'
 }
 

@@ -1,7 +1,7 @@
 import { MAX_WAYPOINTS, useRouteAnalysis } from '../hooks/useRouteAnalysis'
 import { useKakaoLoader } from '../hooks/useKakaoLoader'
 import { tmapProvider } from '../providers/tmapProvider'
-import { kakaoGeocoder } from '../lib/geocode'
+import { kakaoGeocoder, kakaoReverseGeocoder } from '../lib/geocode'
 import { KakaoRouteMap } from '../components/kakao/KakaoRouteMap'
 import { ApiKeyGuide } from '../components/kakao/ApiKeyGuide'
 import { AnalysisSidebar } from '../components/AnalysisSidebar'
@@ -9,7 +9,7 @@ import { SearchPanel } from '../components/SearchPanel'
 
 export function TmapPage() {
   const kakaoStatus = useKakaoLoader()
-  const ra = useRouteAnalysis(tmapProvider)
+  const ra = useRouteAnalysis(tmapProvider, { reverseGeocode: kakaoReverseGeocoder })
 
   // 로컬 vite dev에서 VITE_TMAP_APP_KEY가 없으면 직접 호출도, 프록시(/api)도 없을 수 있어 안내만 표시.
   // 프로덕션(Cloudflare Pages)에서는 서버리스 프록시가 키를 대신 들고 있으므로 항상 활성화.
@@ -85,7 +85,9 @@ export function TmapPage() {
         search={
           <SearchPanel
             geocoder={kakaoGeocoder}
-            onSelect={(kind, place) => ra.setPoint(kind, place.lngLat)}
+            startValue={ra.pointLabels.start}
+            endValue={ra.pointLabels.end}
+            onSelect={(kind, place) => ra.setPoint(kind, place.lngLat, place.name)}
           />
         }
         banner={

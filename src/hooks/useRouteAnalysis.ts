@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LngLat, PointKind, RouteAnalysis, RouteProvider, RouteResult } from '../types'
+import type { ReverseGeocoder } from '../lib/geocode'
 import { haversineMeters, resamplePolyline } from '../lib/geo'
 import { fetchElevations } from '../lib/elevation'
 import { analyzeRoute } from '../lib/analysis'
@@ -15,6 +16,12 @@ export type AnalysisStatus =
 /** T-map passList가 최대 5개까지만 지원하므로 공통 상한으로 사용 */
 export const MAX_WAYPOINTS = 5
 
+/** 검색 필드에 표시할 출발/도착 텍스트 (검색 선택 이름 또는 지도 클릭 주소) */
+export interface PointLabels {
+  start: string | null
+  end: string | null
+}
+
 export interface UseRouteAnalysisResult {
   start: LngLat | null
   end: LngLat | null
@@ -25,28 +32,43 @@ export interface UseRouteAnalysisResult {
   route: RouteResult | null
   analysis: RouteAnalysis | null
   errorMessage: string | null
+  pointLabels: PointLabels
   handleMapClick(p: LngLat): void
   /** pending 지점을 출발/경유/도착으로 확정 */
   choosePending(kind: PointKind): void
   cancelPending(): void
   removeWaypoint(index: number): void
   /** 검색 등으로 지점을 직접 지정. 출발·도착이 모두 갖춰지면 자동 분석 */
-  setPoint(kind: PointKind, p: LngLat): void
+  setPoint(kind: PointKind, p: LngLat, label?: string): void
   reset(): void
   swap(): void
 }
 
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
 
+/** 역지오코딩 전/실패 시 검색 필드에 보여줄 좌표 텍스트 (~1m 정밀도) */
+const coordText = (p: LngLat) => `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`
+
+/** 라벨을 좌표 객체와 함께 저장해, 비동기 역지오코딩 결과가 옛 지점에 덮어쓰이지 않게 함 */
+type LabeledPoint = { p: LngLat; text: string }
+
 /**
  * 두 페이지(/osm, /tmap)가 공유하는 경로 분석 상태머신.
  * 지도 클릭 → pending 지점 → 출발/경유/도착 선택 → 출발·도착이 모두 있으면 자동 분석.
  */
-export function useRouteAnalysis(provider: RouteProvider): UseRouteAnalysisResult {
+export function useRouteAnalysis(
+  provider: RouteProvider,
+  opts?: { reverseGeocode?: ReverseGeocoder },
+): UseRouteAnalysisResult {
+  const reverseGeocode = opts?.reverseGeocode
   const [start, setStart] = useState<LngLat | null>(null)
   const [end, setEnd] = useState<LngLat | null>(null)
   const [waypoints, setWaypoints] = useState<LngLat[]>([])
   const [pending, setPending] = useState<LngLat | null>(null)
+  const [labels, setLabels] = useState<{ start: LabeledPoint | null; end: LabeledPoint | null }>({
+    start: null,
+    end: null,
+  })
   const [status, setStatus] = useState<AnalysisStatus>('idle')
   const [route, setRoute] = useState<RouteResult | null>(null)
   const [analysis, setAnalysis] = useState<RouteAnalysis | null>(null)
@@ -121,10 +143,14 @@ export function useRouteAnalysis(provider: RouteProvider): UseRouteAnalysisResul
   )
 
   const setPoint = useCallback(
-    (kind: PointKind, p: LngLat) => {
-      if (kind === 'start') applyPoints(p, end, waypoints)
-      else if (kind === 'end') applyPoints(start, p, waypoints)
-      else {
+    (kind: PointKind, p: LngLat, label?: string) => {
+      if (kind === 'start') {
+        applyPoints(p, end, waypoints)
+        setLabels((prev) => ({ ...prev, start: { p, text: label ?? coordText(p) } }))
+      } else if (kind === 'end') {
+        applyPoints(start, p, waypoints)
+        setLabels((prev) => ({ ...prev, end: { p, text: label ?? coordText(p) } }))
+      } else {
         if (waypoints.length >= MAX_WAYPOINTS) return
         applyPoints(start, end, [...waypoints, p])
       }
@@ -145,8 +171,25 @@ export function useRouteAnalysis(provider: RouteProvider): UseRouteAnalysisResul
       if (!pending) return
       setPending(null)
       setPoint(kind, pending)
+
+      // 지도에서 직접 찍은 출발/도착은 역지오코딩해 검색 필드에 주소로 표시.
+      // 완료 시점에 같은 좌표 객체가 여전히 그 자리에 있을 때만 갱신(스왑·교체와 경합 방지).
+      if (kind !== 'waypoint' && reverseGeocode) {
+        const p = pending
+        void reverseGeocode(p).then(
+          (name) => {
+            if (!name) return
+            setLabels((prev) => {
+              if (prev.start?.p === p) return { ...prev, start: { p, text: name } }
+              if (prev.end?.p === p) return { ...prev, end: { p, text: name } }
+              return prev
+            })
+          },
+          () => {},
+        )
+      }
     },
-    [pending, setPoint],
+    [pending, setPoint, reverseGeocode],
   )
 
   const cancelPending = useCallback(() => setPending(null), [])
@@ -168,6 +211,7 @@ export function useRouteAnalysis(provider: RouteProvider): UseRouteAnalysisResul
     setEnd(null)
     setWaypoints([])
     setPending(null)
+    setLabels({ start: null, end: null })
     setRoute(null)
     setAnalysis(null)
     setErrorMessage(null)
@@ -177,6 +221,7 @@ export function useRouteAnalysis(provider: RouteProvider): UseRouteAnalysisResul
   const swap = useCallback(() => {
     if (!start || !end) return
     applyPoints(end, start, [...waypoints].reverse())
+    setLabels((prev) => ({ start: prev.end, end: prev.start }))
   }, [start, end, waypoints, applyPoints])
 
   // 언마운트 시 진행 중인 요청 중단
@@ -191,6 +236,7 @@ export function useRouteAnalysis(provider: RouteProvider): UseRouteAnalysisResul
     route,
     analysis,
     errorMessage,
+    pointLabels: { start: labels.start?.text ?? null, end: labels.end?.text ?? null },
     handleMapClick,
     choosePending,
     cancelPending,

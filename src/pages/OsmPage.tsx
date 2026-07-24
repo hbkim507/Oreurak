@@ -1,12 +1,12 @@
 import { MAX_WAYPOINTS, useRouteAnalysis } from '../hooks/useRouteAnalysis'
 import { osrmProvider } from '../providers/osrmProvider'
-import { nominatimGeocoder } from '../lib/geocode'
+import { nominatimGeocoder, nominatimReverseGeocoder } from '../lib/geocode'
 import { OsmRouteMap } from '../components/osm/OsmRouteMap'
 import { AnalysisSidebar } from '../components/AnalysisSidebar'
 import { SearchPanel } from '../components/SearchPanel'
 
 export function OsmPage() {
-  const ra = useRouteAnalysis(osrmProvider)
+  const ra = useRouteAnalysis(osrmProvider, { reverseGeocode: nominatimReverseGeocoder })
 
   return (
     <div className="page">
@@ -29,7 +29,9 @@ export function OsmPage() {
         search={
           <SearchPanel
             geocoder={nominatimGeocoder}
-            onSelect={(kind, place) => ra.setPoint(kind, place.lngLat)}
+            startValue={ra.pointLabels.start}
+            endValue={ra.pointLabels.end}
+            onSelect={(kind, place) => ra.setPoint(kind, place.lngLat, place.name)}
           />
         }
       />

@@ -11,6 +11,9 @@ export type Geocoder = (
   opts?: { signal?: AbortSignal },
 ) => Promise<PlaceResult[]>
 
+/** 좌표 → 주소 텍스트 변환 (실패 시 null — 호출측은 좌표 표시로 폴백) */
+export type ReverseGeocoder = (p: LngLat) => Promise<string | null>
+
 /**
  * Nominatim(OpenStreetMap) 장소 검색 — 무료, 키 불필요.
  * 검색 버튼/Enter 시에만 호출해 사용 정책(1req/s)을 지킨다.
@@ -42,6 +45,24 @@ export const nominatimGeocoder: Geocoder = async (query, opts) => {
   })
 }
 
+/**
+ * Nominatim 역지오코딩 — 지도 클릭 지점을 주소로 변환해 검색 필드에 표시.
+ * display_name은 "작은 단위 → 큰 단위" 순서의 긴 주소라 앞쪽 3개 요소만 사용.
+ */
+export const nominatimReverseGeocoder: ReverseGeocoder = async (p) => {
+  const url =
+    `https://nominatim.openstreetmap.org/reverse` +
+    `?lat=${p.lat}&lon=${p.lng}&format=jsonv2&accept-language=ko&zoom=17`
+  try {
+    const res = await fetch(url)
+    if (!res.ok) return null
+    const data: { display_name?: string } = await res.json()
+    return data.display_name?.split(', ').slice(0, 3).join(' ') || null
+  } catch {
+    return null
+  }
+}
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
@@ -69,6 +90,24 @@ export const kakaoGeocoder: Geocoder = (query) =>
         resolve([])
       } else {
         reject(new Error('장소 검색에 실패했습니다. 잠시 후 다시 시도해 주세요.'))
+      }
+    })
+  })
+
+/** Kakao 역지오코딩(coord2Address) — 도로명 주소 우선, 실패 시 null */
+export const kakaoReverseGeocoder: ReverseGeocoder = (p) =>
+  new Promise((resolve) => {
+    const kakao = (window as any).kakao
+    if (!kakao?.maps?.services) {
+      resolve(null)
+      return
+    }
+    const geocoder = new kakao.maps.services.Geocoder()
+    geocoder.coord2Address(p.lng, p.lat, (result: any[], status: string) => {
+      if (status === kakao.maps.services.Status.OK && result?.[0]) {
+        resolve(result[0].road_address?.address_name || result[0].address?.address_name || null)
+      } else {
+        resolve(null)
       }
     })
   })
