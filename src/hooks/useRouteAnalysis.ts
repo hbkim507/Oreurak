@@ -40,6 +40,8 @@ export interface UseRouteAnalysisResult {
   removeWaypoint(index: number): void
   /** 검색 등으로 지점을 직접 지정. 출발·도착이 모두 갖춰지면 자동 분석 */
   setPoint(kind: PointKind, p: LngLat, label?: string): void
+  /** 공유 URL 등에서 지점 일괄 복원 */
+  restorePoints(s: LngLat | null, e: LngLat | null, wps: LngLat[]): void
   reset(): void
   swap(): void
 }
@@ -142,20 +144,52 @@ export function useRouteAnalysis(
     [runPipeline],
   )
 
+  /**
+   * 출발/도착 라벨 지정 — 이름이 없으면 좌표를 즉시 표시하고 역지오코딩으로 주소 갱신.
+   * 비동기 완료 시점에 같은 좌표 객체가 여전히 그 자리에 있을 때만 반영(스왑·교체와 경합 방지).
+   */
+  const setPointLabel = useCallback(
+    (kind: 'start' | 'end', p: LngLat, text?: string) => {
+      setLabels((prev) => ({ ...prev, [kind]: { p, text: text ?? coordText(p) } }))
+      if (text || !reverseGeocode) return
+      void reverseGeocode(p).then(
+        (name) => {
+          if (!name) return
+          setLabels((prev) => {
+            if (prev.start?.p === p) return { ...prev, start: { p, text: name } }
+            if (prev.end?.p === p) return { ...prev, end: { p, text: name } }
+            return prev
+          })
+        },
+        () => {},
+      )
+    },
+    [reverseGeocode],
+  )
+
   const setPoint = useCallback(
     (kind: PointKind, p: LngLat, label?: string) => {
       if (kind === 'start') {
         applyPoints(p, end, waypoints)
-        setLabels((prev) => ({ ...prev, start: { p, text: label ?? coordText(p) } }))
+        setPointLabel('start', p, label)
       } else if (kind === 'end') {
         applyPoints(start, p, waypoints)
-        setLabels((prev) => ({ ...prev, end: { p, text: label ?? coordText(p) } }))
+        setPointLabel('end', p, label)
       } else {
         if (waypoints.length >= MAX_WAYPOINTS) return
         applyPoints(start, end, [...waypoints, p])
       }
     },
-    [start, end, waypoints, applyPoints],
+    [start, end, waypoints, applyPoints, setPointLabel],
+  )
+
+  const restorePoints = useCallback(
+    (s: LngLat | null, e: LngLat | null, wps: LngLat[]) => {
+      applyPoints(s, e, wps.slice(0, MAX_WAYPOINTS))
+      if (s) setPointLabel('start', s)
+      if (e) setPointLabel('end', e)
+    },
+    [applyPoints, setPointLabel],
   )
 
   const handleMapClick = useCallback(
@@ -171,25 +205,8 @@ export function useRouteAnalysis(
       if (!pending) return
       setPending(null)
       setPoint(kind, pending)
-
-      // 지도에서 직접 찍은 출발/도착은 역지오코딩해 검색 필드에 주소로 표시.
-      // 완료 시점에 같은 좌표 객체가 여전히 그 자리에 있을 때만 갱신(스왑·교체와 경합 방지).
-      if (kind !== 'waypoint' && reverseGeocode) {
-        const p = pending
-        void reverseGeocode(p).then(
-          (name) => {
-            if (!name) return
-            setLabels((prev) => {
-              if (prev.start?.p === p) return { ...prev, start: { p, text: name } }
-              if (prev.end?.p === p) return { ...prev, end: { p, text: name } }
-              return prev
-            })
-          },
-          () => {},
-        )
-      }
     },
-    [pending, setPoint, reverseGeocode],
+    [pending, setPoint],
   )
 
   const cancelPending = useCallback(() => setPending(null), [])
@@ -242,6 +259,7 @@ export function useRouteAnalysis(
     cancelPending,
     removeWaypoint,
     setPoint,
+    restorePoints,
     reset,
     swap,
   }

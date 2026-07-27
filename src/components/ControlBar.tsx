@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { AnalysisStatus } from '../hooks/useRouteAnalysis'
 
 interface Props {
@@ -16,6 +17,20 @@ const HINTS: Record<AnalysisStatus, string> = {
 }
 
 export function ControlBar({ status, onReset, onSwap }: Props) {
+  const [copied, setCopied] = useState(false)
+
+  // 지점 구성은 useRouteUrlSync가 URL 쿼리에 반영해 두므로 현재 주소가 곧 공유 링크
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      // clipboard 미지원/권한 거부 — 직접 복사하도록 표시
+      window.prompt('아래 주소를 복사하세요', window.location.href)
+    }
+  }
+
   return (
     <div className="control-bar">
       <div className="control-hint">{HINTS[status]}</div>
@@ -25,6 +40,14 @@ export function ControlBar({ status, onReset, onSwap }: Props) {
         </button>
         <button className="btn" onClick={onSwap} disabled={status !== 'done'}>
           출발 ↔ 도착 바꾸기
+        </button>
+        <button
+          className="btn"
+          onClick={() => void copyLink()}
+          disabled={status === 'idle'}
+          title="현재 경로를 URL로 공유"
+        >
+          {copied ? '복사됨!' : '🔗 링크 복사'}
         </button>
       </div>
     </div>
