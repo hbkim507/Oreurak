@@ -1,4 +1,5 @@
 import { MAX_WAYPOINTS, useRouteAnalysis } from '../hooks/useRouteAnalysis'
+import { useRouteUrlSync } from '../hooks/useRouteUrlSync'
 import { useKakaoLoader } from '../hooks/useKakaoLoader'
 import { tmapProvider } from '../providers/tmapProvider'
 import { kakaoGeocoder, kakaoReverseGeocoder } from '../lib/geocode'
@@ -6,10 +7,12 @@ import { KakaoRouteMap } from '../components/kakao/KakaoRouteMap'
 import { ApiKeyGuide } from '../components/kakao/ApiKeyGuide'
 import { AnalysisSidebar } from '../components/AnalysisSidebar'
 import { SearchPanel } from '../components/SearchPanel'
+import { SlopeLegend } from '../components/SlopeLegend'
 
 export function TmapPage() {
   const kakaoStatus = useKakaoLoader()
   const ra = useRouteAnalysis(tmapProvider, { reverseGeocode: kakaoReverseGeocoder })
+  useRouteUrlSync(ra)
 
   // 로컬 vite dev에서 VITE_TMAP_APP_KEY가 없으면 직접 호출도, 프록시(/api)도 없을 수 있어 안내만 표시.
   // 프로덕션(Cloudflare Pages)에서는 서버리스 프록시가 키를 대신 들고 있으므로 항상 활성화.
@@ -79,6 +82,9 @@ export function TmapPage() {
           onCancelPending={ra.cancelPending}
           onRemoveWaypoint={ra.removeWaypoint}
         />
+        <div className="map-legend-float">
+          <SlopeLegend />
+        </div>
       </div>
       <AnalysisSidebar
         ra={ra}
@@ -87,6 +93,7 @@ export function TmapPage() {
             geocoder={kakaoGeocoder}
             startValue={ra.pointLabels.start}
             endValue={ra.pointLabels.end}
+            onLocate={(p) => ra.setPoint('start', p)}
             onSelect={(kind, place) => ra.setPoint(kind, place.lngLat, place.name)}
           />
         }

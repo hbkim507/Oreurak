@@ -67,7 +67,13 @@ function FitRoute({ analysis }: { analysis: RouteAnalysis | null }) {
   useEffect(() => {
     if (!analysis || analysis.samples.length < 2) return
     const bounds = L.latLngBounds(analysis.samples.map((s) => [s.lat, s.lng] as [number, number]))
-    map.fitBounds(bounds, { padding: [40, 40] })
+    // 플로팅 패널(데스크톱: 좌측 카드, 모바일: 하단 시트)에 가리지 않게 패딩
+    map.fitBounds(
+      bounds,
+      window.innerWidth > 900
+        ? { paddingTopLeft: [456, 60], paddingBottomRight: [40, 60] }
+        : { paddingTopLeft: [40, 40], paddingBottomRight: [40, Math.round(window.innerHeight * 0.45)] },
+    )
   }, [analysis, map])
   return null
 }

@@ -213,11 +213,16 @@ export function KakaoRouteMap({
     if (!map || !kakao?.maps) return
 
     if (analysis) {
-      // 경로 전체가 보이도록 범위 조정
+      // 경로 전체가 보이도록 범위 조정 — 플로팅 패널(데스크톱: 좌측 카드,
+      // 모바일: 하단 시트)에 가리지 않게 패딩을 준다
       if (analysis.samples.length >= 2) {
         const bounds = new kakao.maps.LatLngBounds()
         for (const s of analysis.samples) bounds.extend(new kakao.maps.LatLng(s.lat, s.lng))
-        map.setBounds(bounds)
+        if (window.innerWidth > 900) {
+          map.setBounds(bounds, 60, 40, 60, 456)
+        } else {
+          map.setBounds(bounds, 40, 40, Math.round(window.innerHeight * 0.45), 40)
+        }
       }
     } else {
       // (검색 등으로) 지점만 지정된 단계에서는 해당 위치로 이동
