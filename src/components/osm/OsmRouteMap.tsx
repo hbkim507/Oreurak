@@ -45,7 +45,11 @@ interface Props {
   waypoints: LngLat[]
   pending: LngLat | null
   analysis: RouteAnalysis | null
+  /** 선택되지 않은 대안 경로들 — 회색 보조선으로 표시 */
+  altRoutes: LngLat[][]
   canAddWaypoint: boolean
+  /** 모바일 바텀시트 접힘 여부 — 보이는 지도 영역 기준으로 경로를 가운데 맞추기 위함 */
+  sheetCollapsed: boolean
   onMapClick(p: LngLat): void
   onChoosePending(kind: PointKind): void
   onCancelPending(): void
@@ -62,19 +66,31 @@ function ClickHandler({ onMapClick }: { onMapClick(p: LngLat): void }) {
 }
 
 /** 분석 완료 시 경로 전체가 보이도록 지도 범위 조정 */
-function FitRoute({ analysis }: { analysis: RouteAnalysis | null }) {
+function FitRoute({
+  analysis,
+  altRoutes,
+  sheetCollapsed,
+}: {
+  analysis: RouteAnalysis | null
+  altRoutes: LngLat[][]
+  sheetCollapsed: boolean
+}) {
   const map = useMap()
   useEffect(() => {
     if (!analysis || analysis.samples.length < 2) return
     const bounds = L.latLngBounds(analysis.samples.map((s) => [s.lat, s.lng] as [number, number]))
-    // 플로팅 패널(데스크톱: 좌측 카드, 모바일: 하단 시트)에 가리지 않게 패딩
+    // 대안 경로(회색)도 함께 보이도록 범위에 포함 — 선택 전환 시 지도가 튀지 않음
+    for (const alt of altRoutes) for (const c of alt) bounds.extend([c.lat, c.lng])
+    // 플로팅 패널(데스크톱: 좌측 카드, 모바일: 하단 시트)에 가리지 않게 패딩.
+    // 시트가 접히거나 펼쳐지면 그에 맞춰 다시 가운데 정렬.
+    const sheetPx = sheetCollapsed ? 200 : Math.round(window.innerHeight * 0.62)
     map.fitBounds(
       bounds,
       window.innerWidth > 900
         ? { paddingTopLeft: [456, 60], paddingBottomRight: [40, 60] }
-        : { paddingTopLeft: [40, 40], paddingBottomRight: [40, Math.round(window.innerHeight * 0.45)] },
+        : { paddingTopLeft: [40, 40], paddingBottomRight: [40, sheetPx + 16] },
     )
-  }, [analysis, map])
+  }, [analysis, altRoutes, sheetCollapsed, map])
   return null
 }
 
@@ -103,7 +119,9 @@ export function OsmRouteMap({
   waypoints,
   pending,
   analysis,
+  altRoutes,
   canAddWaypoint,
+  sheetCollapsed,
   onMapClick,
   onChoosePending,
   onCancelPending,
@@ -118,7 +136,7 @@ export function OsmRouteMap({
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       />
       <ClickHandler onMapClick={onMapClick} />
-      <FitRoute analysis={analysis} />
+      <FitRoute analysis={analysis} altRoutes={altRoutes} sheetCollapsed={sheetCollapsed} />
       <PanToPoint start={start} end={end} analysis={analysis} />
 
       {start && <Marker position={[start.lat, start.lng]} icon={startIcon} />}
@@ -162,6 +180,15 @@ export function OsmRouteMap({
           </div>
         </Popup>
       )}
+
+      {/* 선택되지 않은 대안 경로 — 회색 보조선 (경사 색상 경로보다 먼저 그려 아래에 깔림) */}
+      {altRoutes.map((alt, i) => (
+        <Polyline
+          key={`alt-${i}`}
+          positions={alt.map((c) => [c.lat, c.lng] as [number, number])}
+          pathOptions={{ color: '#8a8f98', weight: 4, opacity: 0.5 }}
+        />
+      ))}
 
       {runs.map((run, i) => (
         <Polyline

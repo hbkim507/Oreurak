@@ -1,12 +1,16 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { UseRouteAnalysisResult } from '../hooks/useRouteAnalysis'
 import { ControlBar } from './ControlBar'
 import { StatusMessage } from './StatusMessage'
+import { RouteVariantPicker } from './RouteVariantPicker'
 import { StatsPanel } from './StatsPanel'
 import { ElevationChart } from './ElevationChart'
 
 interface Props {
   ra: UseRouteAnalysisResult
+  /** 모바일 바텀시트 접힘 상태 — 지도 fit 패딩과 연동하기 위해 페이지가 소유 */
+  collapsed: boolean
+  onToggleCollapsed(): void
   /** 사이드바 상단에 페이지별 안내(예: T-map 키 경고)를 끼워 넣을 때 사용 */
   banner?: ReactNode
   /** 장소 검색 패널 (페이지별 지오코더 사용) */
@@ -14,32 +18,27 @@ interface Props {
 }
 
 /** 지도 위에 떠 있는 플로팅 패널 — 모바일에서는 하단 시트로 변신 */
-export function AnalysisSidebar({ ra, banner, search }: Props) {
-  // 모바일 바텀시트 접기/펼치기 (데스크톱에서는 핸들이 숨겨져 항상 펼침)
-  const [collapsed, setCollapsed] = useState(false)
-
+export function AnalysisSidebar({ ra, collapsed, onToggleCollapsed, banner, search }: Props) {
   return (
     <aside className={`sidebar${collapsed ? ' collapsed' : ''}`}>
       <button
         className="sheet-handle"
-        onClick={() => setCollapsed((c) => !c)}
+        onClick={onToggleCollapsed}
         aria-label="패널 접기/펼치기"
       >
         <span />
       </button>
 
-      <div className="panel-brand">
-        <span className="brand-logo">⛰️</span>
-        <div>
-          <h1>오르락</h1>
-          <div className="brand-tagline">걷기 경로 경사 분석</div>
-        </div>
-      </div>
-
       {banner}
       {search}
       <ControlBar status={ra.status} onReset={ra.reset} onSwap={ra.swap} />
       <StatusMessage status={ra.status} errorMessage={ra.errorMessage} onRetry={ra.reset} />
+      <RouteVariantPicker
+        variants={ra.variants}
+        selected={ra.selectedVariant}
+        gentlest={ra.gentlestVariant}
+        onSelect={ra.selectVariant}
+      />
       {ra.analysis && (
         <>
           <StatsPanel analysis={ra.analysis} />
@@ -47,6 +46,10 @@ export function AnalysisSidebar({ ra, banner, search }: Props) {
         </>
       )}
       <footer className="sidebar-footer">
+        <p className="disclaimer">
+          본 서비스는 경로별 오르막길 경사도 정보를 제공하는 개인 프로젝트이며, 금융 앱
+          &lsquo;오르락&rsquo;과 무관합니다.
+        </p>
         지도·검색 데이터 ©{' '}
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
           OpenStreetMap

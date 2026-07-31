@@ -99,20 +99,22 @@ function SearchRow({ kind, label, geocoder, disabled, externalValue, onLocate, o
         />
         {onLocate && (
           <button
-            className="btn search-btn"
+            className="btn locate-btn"
             title="현재 위치를 출발지로 지정"
             disabled={disabled || locating}
             onClick={locate}
           >
-            {locating ? '…' : '📍'}
+            {locating ? '찾는 중…' : '📍 현위치'}
           </button>
         )}
         <button
           className="btn search-btn"
+          title="검색"
+          aria-label="검색"
           disabled={disabled || searching || !query.trim()}
           onClick={() => void runSearch()}
         >
-          {searching ? '검색중' : '검색'}
+          {searching ? '…' : '🔍'}
         </button>
       </div>
 

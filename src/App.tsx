@@ -21,18 +21,27 @@ function PageLoading() {
 
 export function App() {
   return (
-    <>
-      <ErrorBoundary>
-        <Suspense fallback={<PageLoading />}>
-          <Routes>
-            <Route path="/" element={<Navigate to="/tmap" replace />} />
-            {/* OSM 버전은 내비게이션에서 제외 — 주소 직접 입력 시에만 접근 가능 */}
-            <Route path="/osm" element={<OsmPage />} />
-            <Route path="/tmap" element={<TmapPage />} />
-            <Route path="*" element={<Navigate to="/tmap" replace />} />
-          </Routes>
-        </Suspense>
-      </ErrorBoundary>
-    </>
+    <div className="app-shell">
+      <header className="top-bar">
+        <span className="brand-logo">⛰️</span>
+        <div className="top-bar-title">
+          <h1>오르락</h1>
+          <span className="brand-tagline">걷기 경로 경사 분석</span>
+        </div>
+      </header>
+      <main className="app-main">
+        <ErrorBoundary>
+          <Suspense fallback={<PageLoading />}>
+            <Routes>
+              <Route path="/" element={<Navigate to="/tmap" replace />} />
+              {/* OSM 버전은 내비게이션에서 제외 — 주소 직접 입력 시에만 접근 가능 */}
+              <Route path="/osm" element={<OsmPage />} />
+              <Route path="/tmap" element={<TmapPage />} />
+              <Route path="*" element={<Navigate to="/tmap" replace />} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
+      </main>
+    </div>
   )
 }

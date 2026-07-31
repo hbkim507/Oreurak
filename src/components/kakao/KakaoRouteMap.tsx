@@ -17,7 +17,11 @@ interface Props {
   waypoints: LngLat[]
   pending: LngLat | null
   analysis: RouteAnalysis | null
+  /** 선택되지 않은 대안 경로들 — 회색 보조선으로 표시 */
+  altRoutes: LngLat[][]
   canAddWaypoint: boolean
+  /** 모바일 바텀시트 접힘 여부 — 보이는 지도 영역 기준으로 경로를 가운데 맞추기 위함 */
+  sheetCollapsed: boolean
   onMapClick(p: LngLat): void
   onChoosePending(kind: PointKind): void
   onCancelPending(): void
@@ -106,7 +110,9 @@ export function KakaoRouteMap({
   waypoints,
   pending,
   analysis,
+  altRoutes,
   canAddWaypoint,
+  sheetCollapsed,
   onMapClick,
   onChoosePending,
   onCancelPending,
@@ -182,6 +188,18 @@ export function KakaoRouteMap({
       )
     }
 
+    // 선택되지 않은 대안 경로 — 회색 보조선 (경사 색상 경로보다 먼저 그려 아래에 깔림)
+    for (const alt of altRoutes) {
+      add(
+        new kakao.maps.Polyline({
+          path: alt.map((c) => new kakao.maps.LatLng(c.lat, c.lng)),
+          strokeWeight: 4,
+          strokeColor: '#8a8f98',
+          strokeOpacity: 0.5,
+        }),
+      )
+    }
+
     if (analysis) {
       for (const run of groupSegmentsByBucket(analysis.segments)) {
         add(
@@ -200,6 +218,7 @@ export function KakaoRouteMap({
     waypoints,
     pending,
     analysis,
+    altRoutes,
     canAddWaypoint,
     onChoosePending,
     onCancelPending,
@@ -214,14 +233,19 @@ export function KakaoRouteMap({
 
     if (analysis) {
       // 경로 전체가 보이도록 범위 조정 — 플로팅 패널(데스크톱: 좌측 카드,
-      // 모바일: 하단 시트)에 가리지 않게 패딩을 준다
+      // 모바일: 하단 시트)에 가리지 않게 패딩을 준다.
+      // 시트가 접히거나 펼쳐지면 그에 맞춰 다시 가운데 정렬.
       if (analysis.samples.length >= 2) {
         const bounds = new kakao.maps.LatLngBounds()
         for (const s of analysis.samples) bounds.extend(new kakao.maps.LatLng(s.lat, s.lng))
+        // 대안 경로(회색)도 함께 보이도록 범위에 포함 — 선택 전환 시 지도가 튀지 않음
+        for (const alt of altRoutes)
+          for (const c of alt) bounds.extend(new kakao.maps.LatLng(c.lat, c.lng))
         if (window.innerWidth > 900) {
           map.setBounds(bounds, 60, 40, 60, 456)
         } else {
-          map.setBounds(bounds, 40, 40, Math.round(window.innerHeight * 0.45), 40)
+          const sheetPx = sheetCollapsed ? 200 : Math.round(window.innerHeight * 0.62)
+          map.setBounds(bounds, 40, 40, sheetPx + 16, 40)
         }
       }
     } else {
@@ -229,7 +253,7 @@ export function KakaoRouteMap({
       const target = end ?? start
       if (target) map.panTo(new kakao.maps.LatLng(target.lat, target.lng))
     }
-  }, [start, end, analysis])
+  }, [start, end, analysis, altRoutes, sheetCollapsed])
 
   return <div ref={containerRef} className="kakao-map" />
 }

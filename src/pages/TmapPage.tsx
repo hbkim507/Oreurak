@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react'
 import { MAX_WAYPOINTS, useRouteAnalysis } from '../hooks/useRouteAnalysis'
 import { useRouteUrlSync } from '../hooks/useRouteUrlSync'
 import { useKakaoLoader } from '../hooks/useKakaoLoader'
@@ -13,6 +14,13 @@ export function TmapPage() {
   const kakaoStatus = useKakaoLoader()
   const ra = useRouteAnalysis(tmapProvider, { reverseGeocode: kakaoReverseGeocoder })
   useRouteUrlSync(ra)
+  // 모바일 바텀시트 접힘 상태 — 지도 fit 패딩과 연동
+  const [sheetCollapsed, setSheetCollapsed] = useState(false)
+  // 선택되지 않은 대안 경로 — 회색 보조선으로 표시
+  const altRoutes = useMemo(
+    () => ra.variants.filter((_, i) => i !== ra.selectedVariant).map((v) => v.route.coords),
+    [ra.variants, ra.selectedVariant],
+  )
 
   // 로컬 vite dev에서 VITE_TMAP_APP_KEY가 없으면 직접 호출도, 프록시(/api)도 없을 수 있어 안내만 표시.
   // 프로덕션(Cloudflare Pages)에서는 서버리스 프록시가 키를 대신 들고 있으므로 항상 활성화.
@@ -76,7 +84,9 @@ export function TmapPage() {
           waypoints={ra.waypoints}
           pending={ra.pending}
           analysis={ra.analysis}
+          altRoutes={altRoutes}
           canAddWaypoint={ra.waypoints.length < MAX_WAYPOINTS}
+          sheetCollapsed={sheetCollapsed}
           onMapClick={ra.handleMapClick}
           onChoosePending={ra.choosePending}
           onCancelPending={ra.cancelPending}
@@ -88,12 +98,14 @@ export function TmapPage() {
       </div>
       <AnalysisSidebar
         ra={ra}
+        collapsed={sheetCollapsed}
+        onToggleCollapsed={() => setSheetCollapsed((c) => !c)}
         search={
           <SearchPanel
             geocoder={kakaoGeocoder}
             startValue={ra.pointLabels.start}
             endValue={ra.pointLabels.end}
-            onLocate={(p) => ra.setPoint('start', p)}
+            onLocate={(p) => ra.setPoint('start', p, '📍 현재 위치')}
             onSelect={(kind, place) => ra.setPoint(kind, place.lngLat, place.name)}
           />
         }
