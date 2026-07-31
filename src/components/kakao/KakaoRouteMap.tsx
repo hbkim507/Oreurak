@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { LngLat, PointKind, RouteAnalysis } from '../../types'
 import { SLOPE_COLORS, groupSegmentsByBucket } from '../../lib/analysis'
 import { PIN_Y_ANCHOR, SEOUL_CENTER, chooserEl, pinEl } from './overlays'
+import { useMyLocationOverlay } from './useMyLocationOverlay'
 
 /* Kakao SDK는 전역 객체로 제공되어 타입 정의가 없으므로 any로 다룬다. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -58,6 +59,9 @@ export function KakaoRouteMap({
     })
     mapRef.current = map
   }, [])
+
+  // 현위치 파란 점 상시 표시 — overlaysRef 재생성 루프와 분리해 관리
+  useMyLocationOverlay(mapRef)
 
   // 마커·폴리라인·선택 팝업 다시 그리기
   useEffect(() => {

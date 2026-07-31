@@ -708,6 +708,46 @@ body {
   background: #2563eb;
 }
 
+/* ---------- 현위치 파란 점 (Leaflet divIcon과 Kakao CustomOverlay 공용) ---------- */
+.my-location-dot {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #1a73e8;
+  border: 2.5px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  pointer-events: none; /* 지도 클릭(지점 지정)을 가로채지 않음 */
+}
+
+.my-location-dot::after {
+  content: '';
+  position: absolute;
+  inset: -2.5px;
+  border-radius: 50%;
+  background: rgba(26, 115, 232, 0.35);
+  animation: my-location-pulse 2.4s ease-out infinite;
+}
+
+@keyframes my-location-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  70%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .my-location-dot::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
 /* ---------- 지도 클릭 시 출발/경유/도착 선택 팝업 ---------- */
 .point-chooser {
   display: flex;
@@ -789,10 +829,6 @@ body {
 
 .sidebar-footer a {
   color: #9ca3af;
-}
-
-.sidebar-footer .disclaimer {
-  margin-bottom: 6px;
 }
 
 /* ---------- API 키 안내 ---------- */

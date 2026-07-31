@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import {
+  Circle,
   MapContainer,
   Marker,
   Polyline,
@@ -12,6 +13,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { LngLat, PointKind, RouteAnalysis } from '../../types'
 import { SLOPE_COLORS, groupSegmentsByBucket } from '../../lib/analysis'
+import { useMyLocation } from '../../hooks/useMyLocation'
 
 const SEOUL_CENTER: [number, number] = [37.5665, 126.978]
 
@@ -38,6 +40,35 @@ function pinIcon(kind: PointKind, label: string, title?: string) {
 
 const startIcon = pinIcon('start', '출발')
 const endIcon = pinIcon('end', '도착')
+
+const myLocationIcon = L.divIcon({
+  className: '',
+  html: '<div class="my-location-dot"></div>',
+  iconSize: [16, 16],
+  iconAnchor: [8, 8],
+})
+
+/** 현위치 파란 점 + 정확도 원 — 카메라 이동(FitRoute/PanToPoint)에는 관여하지 않음 */
+function MyLocationMarker() {
+  const myLoc = useMyLocation()
+  if (!myLoc) return null
+  return (
+    <>
+      <Circle
+        center={[myLoc.point.lat, myLoc.point.lng]}
+        radius={Math.min(myLoc.accuracy, 150)}
+        pathOptions={{ color: '#1a73e8', weight: 1, opacity: 0.35, fillOpacity: 0.12 }}
+        interactive={false}
+      />
+      <Marker
+        position={[myLoc.point.lat, myLoc.point.lng]}
+        icon={myLocationIcon}
+        interactive={false}
+        zIndexOffset={-1000}
+      />
+    </>
+  )
+}
 
 interface Props {
   start: LngLat | null
@@ -138,6 +169,7 @@ export function OsmRouteMap({
       <ClickHandler onMapClick={onMapClick} />
       <FitRoute analysis={analysis} altRoutes={altRoutes} sheetCollapsed={sheetCollapsed} />
       <PanToPoint start={start} end={end} analysis={analysis} />
+      <MyLocationMarker />
 
       {start && <Marker position={[start.lat, start.lng]} icon={startIcon} />}
       {end && <Marker position={[end.lat, end.lng]} icon={endIcon} />}

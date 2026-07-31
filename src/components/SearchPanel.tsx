@@ -42,7 +42,8 @@ function SearchRow({ kind, label, geocoder, disabled, externalValue, onLocate, o
             : '현재 위치를 가져오지 못했습니다.',
         )
       },
-      { enableHighAccuracy: true, timeout: 10_000 },
+      // 현위치 상시 추적(useMyLocation)이 돌고 있으면 캐시된 최신 좌표를 즉시 재사용
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 15_000 },
     )
   }
 
