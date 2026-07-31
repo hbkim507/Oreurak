@@ -1,15 +1,10 @@
 import { useEffect, useRef } from 'react'
 import type { LngLat, PointKind, RouteAnalysis } from '../../types'
 import { SLOPE_COLORS, groupSegmentsByBucket } from '../../lib/analysis'
+import { PIN_Y_ANCHOR, SEOUL_CENTER, chooserEl, pinEl } from './overlays'
 
 /* Kakao SDK는 전역 객체로 제공되어 타입 정의가 없으므로 any로 다룬다. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-
-const SEOUL_CENTER = { lat: 37.5665, lng: 126.978 }
-
-// 핀 구조: 라벨(24px) + 스템(5px) + 위치 점(12px) = 총 41px.
-// 점의 중심(y=35)이 실제 좌표에 오도록 yAnchor를 잡는다.
-const PIN_Y_ANCHOR = 35 / 41
 
 interface Props {
   start: LngLat | null
@@ -26,82 +21,6 @@ interface Props {
   onChoosePending(kind: PointKind): void
   onCancelPending(): void
   onRemoveWaypoint(index: number): void
-}
-
-/**
- * 오버레이 내부에서 시작된 이벤트가 지도 click으로 이어지지 않게 한다.
- * Kakao 지도는 click을 mousedown/mouseup으로 자체 합성하므로 DOM
- * stopPropagation만으로는 막히지 않고, preventMap() 호출이 필요하다.
- * (막지 않으면 팝업 버튼을 눌러도 지도 click이 먼저 발생해 pending이
- *  갱신되고, 그 리렌더로 버튼이 제거되어 선택이 무시된다.)
- */
-function swallowMapEvents(el: HTMLElement) {
-  for (const type of ['mousedown', 'touchstart']) {
-    el.addEventListener(type, (e) => {
-      e.stopPropagation()
-      ;(window as any).kakao?.maps?.event?.preventMap?.()
-    })
-  }
-}
-
-function pinEl(kind: PointKind, label: string, onClick?: () => void): HTMLElement {
-  const wrap = document.createElement('div')
-  wrap.className = 'map-pin-wrap'
-  swallowMapEvents(wrap)
-  wrap.innerHTML =
-    `<div class="map-pin ${kind}">${label}</div>` +
-    `<div class="map-pin-stem ${kind}"></div>` +
-    `<div class="map-pin-dot ${kind}"></div>`
-  if (onClick) {
-    wrap.style.cursor = 'pointer'
-    wrap.title = '클릭하면 경유지가 삭제됩니다'
-    wrap.onclick = (e) => {
-      e.stopPropagation()
-      onClick()
-    }
-  }
-  return wrap
-}
-
-function chooserEl(
-  canAddWaypoint: boolean,
-  onChoose: (kind: PointKind) => void,
-  onCancel: () => void,
-): HTMLElement {
-  const el = document.createElement('div')
-  el.className = 'point-chooser kakao-chooser'
-  el.onclick = (e) => e.stopPropagation()
-  swallowMapEvents(el)
-
-  const items: Array<[PointKind, string]> = [
-    ['start', '출발'],
-    ['waypoint', '경유'],
-    ['end', '도착'],
-  ]
-  for (const [kind, label] of items) {
-    const btn = document.createElement('button')
-    btn.className = `chooser-btn ${kind}`
-    btn.textContent = label
-    if (kind === 'waypoint' && !canAddWaypoint) {
-      btn.disabled = true
-      btn.title = '경유지는 최대 5개까지 추가할 수 있습니다'
-    }
-    btn.onclick = (e) => {
-      e.stopPropagation()
-      onChoose(kind)
-    }
-    el.appendChild(btn)
-  }
-
-  const close = document.createElement('button')
-  close.className = 'chooser-close'
-  close.textContent = '✕'
-  close.onclick = (e) => {
-    e.stopPropagation()
-    onCancel()
-  }
-  el.appendChild(close)
-  return el
 }
 
 export function KakaoRouteMap({
@@ -170,8 +89,11 @@ export function KakaoRouteMap({
     waypoints.forEach((w, i) =>
       addPin(
         w,
-        pinEl('waypoint', waypoints.length > 1 ? `경유${i + 1}` : '경유', () =>
-          onRemoveWaypoint(i),
+        pinEl(
+          'waypoint',
+          waypoints.length > 1 ? `경유${i + 1}` : '경유',
+          () => onRemoveWaypoint(i),
+          '클릭하면 경유지가 삭제됩니다',
         ),
       ),
     )
@@ -180,7 +102,21 @@ export function KakaoRouteMap({
       add(
         new kakao.maps.CustomOverlay({
           position: new kakao.maps.LatLng(pending.lat, pending.lng),
-          content: chooserEl(canAddWaypoint, onChoosePending, onCancelPending),
+          content: chooserEl(
+            [
+              ['start', '출발'],
+              ['waypoint', '경유'],
+              ['end', '도착'],
+            ],
+            onChoosePending,
+            onCancelPending,
+            canAddWaypoint
+              ? undefined
+              : {
+                  disabled: ['waypoint'],
+                  disabledTitle: '경유지는 최대 5개까지 추가할 수 있습니다',
+                },
+          ),
           xAnchor: 0.5,
           yAnchor: 1,
           zIndex: 10,

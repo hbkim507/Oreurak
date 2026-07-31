@@ -8,6 +8,8 @@ export interface RouteResult {
   coords: LngLat[]
   /** 라우팅 제공자가 보고한 거리 (m) */
   distanceMeters: number
+  /** 라우팅 제공자가 보고한 소요 시간 (초) — 자동차 경로(totalTime)에서만 제공 */
+  durationSeconds?: number
 }
 
 /** 탐색 전략을 달리해 얻은 대안 경로 (완만한 길 비교용) */

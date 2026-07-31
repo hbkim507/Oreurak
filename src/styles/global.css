@@ -81,6 +81,37 @@ body {
   min-height: 0;
 }
 
+/* ---------- 하단 탭바 (걷기/차량 전환) ---------- */
+.bottom-nav {
+  flex: none;
+  display: flex;
+  background: #fff;
+  border-top: 1px solid var(--color-border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.bottom-nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-sub);
+  text-decoration: none;
+}
+
+.bottom-nav-item .bottom-nav-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.bottom-nav-item.active {
+  color: var(--brand);
+}
+
 .page {
   position: relative;
   height: 100%;
@@ -821,4 +852,219 @@ body {
   border: 1px solid #fde68a;
   border-radius: 8px;
   padding: 10px 12px;
+}
+
+/* ---------- 차량 페이지: 후보 지점 마커 ---------- */
+.map-pin.candidate {
+  width: 26px;
+  background: #f59e0b;
+}
+
+.map-pin-stem.candidate {
+  background: #f59e0b;
+}
+
+.map-pin-dot.candidate {
+  background: #f59e0b;
+}
+
+.map-pin.candidate.selected {
+  background: #b45309;
+  outline: 2px solid #fff;
+}
+
+.map-pin-stem.candidate.selected,
+.map-pin-dot.candidate.selected {
+  background: #b45309;
+}
+
+.map-dot-candidate {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #9ca3af;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+/* ---------- 차량 페이지: 경로 요약 ---------- */
+.drive-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.drive-summary-item.via {
+  font-weight: 600;
+  color: var(--brand-dark);
+}
+
+/* ---------- 차량 페이지: 들를 곳 찾기 패널 ---------- */
+.detour-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detour-panel h2 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.detour-hint {
+  font-size: 13px;
+  color: var(--color-text-sub);
+  line-height: 1.5;
+}
+
+.detour-hint.sub {
+  font-size: 12px;
+}
+
+.keyword-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.keyword-chip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: #fff;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.keyword-chip:hover:not(:disabled) {
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+}
+
+.keyword-chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.candidate-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.candidate-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 12px;
+  background: #fff;
+  padding: 10px;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.candidate-card:hover {
+  border-color: var(--brand-border);
+}
+
+.candidate-card.selected {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.candidate-rank {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #f59e0b;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.candidate-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.candidate-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.candidate-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.candidate-addr {
+  font-size: 12px;
+  color: var(--color-text-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.candidate-meta {
+  font-size: 11px;
+  color: var(--color-text-sub);
+}
+
+.detour-badge {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--brand-dark);
+  white-space: nowrap;
+}
+
+/* ---------- 차량 페이지: 티맵 안내 시작 버튼 ---------- */
+.tmap-link-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  text-align: center;
+}
+
+.tmap-link-btn:hover {
+  background: var(--brand-dark);
+}
+
+.tmap-link-sub {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.85;
 }

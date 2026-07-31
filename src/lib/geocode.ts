@@ -94,6 +94,53 @@ export const kakaoGeocoder: Geocoder = (query) =>
     })
   })
 
+/** 코리도 검색 후보 — 여러 앵커 검색 결과를 id로 중복 제거하기 위해 id 보존 */
+export interface CandidatePlace extends PlaceResult {
+  id: string
+}
+
+/**
+ * Kakao 키워드 검색을 중심점+반경으로 제한한 버전 (경로 코리도 검색용).
+ * SDK 콜백은 abort할 수 없으므로 호출측에서 결과 수신 후 signal을 확인해 폐기한다.
+ */
+export function kakaoKeywordSearchNear(
+  query: string,
+  center: LngLat,
+  radiusM: number,
+): Promise<CandidatePlace[]> {
+  return new Promise((resolve, reject) => {
+    const kakao = (window as any).kakao
+    if (!kakao?.maps?.services) {
+      reject(new Error('Kakao 지도 검색 서비스가 아직 준비되지 않았습니다.'))
+      return
+    }
+    const places = new kakao.maps.services.Places()
+    places.keywordSearch(
+      query,
+      (data: any[], status: string) => {
+        if (status === kakao.maps.services.Status.OK) {
+          resolve(
+            data.map((d) => ({
+              id: String(d.id),
+              name: d.place_name,
+              address: d.road_address_name || d.address_name || undefined,
+              lngLat: { lng: parseFloat(d.x), lat: parseFloat(d.y) },
+            })),
+          )
+        } else if (status === kakao.maps.services.Status.ZERO_RESULT) {
+          resolve([])
+        } else {
+          reject(new Error('장소 검색에 실패했습니다. 잠시 후 다시 시도해 주세요.'))
+        }
+      },
+      {
+        location: new kakao.maps.LatLng(center.lat, center.lng),
+        radius: Math.min(Math.round(radiusM), 20000),
+      },
+    )
+  })
+}
+
 /** Kakao 역지오코딩(coord2Address) — 도로명 주소 우선, 실패 시 null */
 export const kakaoReverseGeocoder: ReverseGeocoder = (p) =>
   new Promise((resolve) => {

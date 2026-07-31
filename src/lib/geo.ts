@@ -25,6 +25,47 @@ export function dedupeCoords(coords: LngLat[]): LngLat[] {
   return out
 }
 
+/**
+ * 점→폴리라인 최단거리(m). 위도 기준 등장방형(equirectangular) 근사로
+ * 각 세그먼트에 투영해 계산 — 수 km 스케일에서 오차 무시 가능.
+ */
+export function pointToPolylineMeters(
+  p: LngLat,
+  line: LngLat[],
+): { meters: number; segIndex: number } {
+  if (line.length === 0) return { meters: Infinity, segIndex: -1 }
+  if (line.length === 1) return { meters: haversineMeters(p, line[0]), segIndex: 0 }
+
+  const cosLat = Math.cos(toRad(p.lat))
+  const mPerDegLat = (Math.PI / 180) * EARTH_RADIUS_M
+  const mPerDegLng = mPerDegLat * cosLat
+  const toXY = (c: LngLat) => ({
+    x: (c.lng - p.lng) * mPerDegLng,
+    y: (c.lat - p.lat) * mPerDegLat,
+  })
+
+  let best = Infinity
+  let bestSeg = 0
+  let a = toXY(line[0])
+  for (let i = 1; i < line.length; i++) {
+    const b = toXY(line[i])
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const lenSq = dx * dx + dy * dy
+    // 원점(=p)을 세그먼트에 투영
+    const t = lenSq === 0 ? 0 : Math.max(0, Math.min(1, -(a.x * dx + a.y * dy) / lenSq))
+    const px = a.x + dx * t
+    const py = a.y + dy * t
+    const dist = Math.hypot(px, py)
+    if (dist < best) {
+      best = dist
+      bestSeg = i - 1
+    }
+    a = b
+  }
+  return { meters: best, segIndex: bestSeg }
+}
+
 export interface ResampleResult {
   points: LngLat[]
   /** 각 포인트의 출발점 기준 누적 거리 (m) */

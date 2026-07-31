@@ -1,6 +1,13 @@
 import { useEffect, useRef } from 'react'
 import type { LngLat } from '../types'
-import type { UseRouteAnalysisResult } from './useRouteAnalysis'
+
+/** 동기화에 필요한 최소 형태 — useRouteAnalysis/useDetourAnalysis 결과 모두 만족 */
+interface RoutePointsState {
+  start: LngLat | null
+  end: LngLat | null
+  waypoints: LngLat[]
+  restorePoints(s: LngLat | null, e: LngLat | null, wps: LngLat[]): void
+}
 
 const fmt = (p: LngLat) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`
 
@@ -16,7 +23,7 @@ function parsePoint(text: string | null): LngLat | null {
  * - 이후: 상태 → URL. react-router 대신 history.replaceState를 직접 써서
  *   히스토리를 오염시키지 않고 라우터 리렌더 루프도 피한다.
  */
-export function useRouteUrlSync(ra: UseRouteAnalysisResult) {
+export function useRouteUrlSync(ra: RoutePointsState) {
   const restorePoints = ra.restorePoints
   const restored = useRef(false)
 
