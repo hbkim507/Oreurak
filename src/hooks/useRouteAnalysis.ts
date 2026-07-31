@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { LngLat, PointKind, RouteAnalysis, RouteProvider, RouteResult } from '../types'
+import type {
+  LngLat,
+  PointKind,
+  RouteAnalysis,
+  RouteProvider,
+  RouteResult,
+  RouteVariant,
+} from '../types'
 import type { ReverseGeocoder } from '../lib/geocode'
 import { haversineMeters, resamplePolyline } from '../lib/geo'
 import { fetchElevations } from '../lib/elevation'
@@ -22,6 +29,24 @@ export interface PointLabels {
   end: string | null
 }
 
+/** 탐색 전략별 대안 경로 + 고도 분석 결과 */
+export interface AnalyzedVariant extends RouteVariant {
+  analysis: RouteAnalysis
+}
+
+/** '가장 완만' 판정: 총 오르막 최소, 동률(±1m)이면 평균 |경사| 낮은 쪽 */
+export function gentlestVariantIndex(variants: AnalyzedVariant[]): number {
+  let best = 0
+  for (let i = 1; i < variants.length; i++) {
+    const a = variants[i].analysis
+    const b = variants[best].analysis
+    if (a.totalAscent < b.totalAscent - 1) best = i
+    else if (Math.abs(a.totalAscent - b.totalAscent) <= 1 && a.avgSlopePercent < b.avgSlopePercent)
+      best = i
+  }
+  return best
+}
+
 export interface UseRouteAnalysisResult {
   start: LngLat | null
   end: LngLat | null
@@ -29,8 +54,15 @@ export interface UseRouteAnalysisResult {
   /** 지도 클릭 후 출발/경유/도착 선택을 기다리는 지점 */
   pending: LngLat | null
   status: AnalysisStatus
+  /** 현재 선택된 대안 경로 (variants[selectedVariant]) */
   route: RouteResult | null
   analysis: RouteAnalysis | null
+  /** 탐색 전략별 대안 경로 (동일 geometry는 라벨 병합됨) */
+  variants: AnalyzedVariant[]
+  selectedVariant: number
+  /** variants 중 '가장 완만' 인덱스 (비교 배지용) */
+  gentlestVariant: number
+  selectVariant(index: number): void
   errorMessage: string | null
   pointLabels: PointLabels
   handleMapClick(p: LngLat): void
@@ -72,8 +104,8 @@ export function useRouteAnalysis(
     end: null,
   })
   const [status, setStatus] = useState<AnalysisStatus>('idle')
-  const [route, setRoute] = useState<RouteResult | null>(null)
-  const [analysis, setAnalysis] = useState<RouteAnalysis | null>(null)
+  const [variants, setVariants] = useState<AnalyzedVariant[]>([])
+  const [selectedVariant, setSelectedVariant] = useState(0)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const abortRef = useRef<AbortController | null>(null)
@@ -90,8 +122,8 @@ export function useRouteAnalysis(
       abortRef.current = controller
       const { signal } = controller
 
-      setRoute(null)
-      setAnalysis(null)
+      setVariants([])
+      setSelectedVariant(0)
       setErrorMessage(null)
 
       for (let i = 1; i < points.length; i++) {
@@ -104,16 +136,43 @@ export function useRouteAnalysis(
 
       try {
         setStatus('routing')
-        const routeResult = await provider.getRoute(points, { signal })
+        // 지원 시 여러 탐색 전략(추천/최단/계단 회피 등)으로 대안 경로를 함께 구한다
+        const rawVariants: RouteVariant[] = provider.getRouteVariants
+          ? await provider.getRouteVariants(points, { signal })
+          : [{ key: 'default', label: '기본', route: await provider.getRoute(points, { signal }) }]
         if (signal.aborted) return
-        setRoute(routeResult)
+
+        // 동일 geometry는 하나로 합치고 라벨만 병합 (예: '추천·최단')
+        const byGeometry = new Map<string, RouteVariant>()
+        for (const v of rawVariants) {
+          const key = v.route.coords
+            .map((c) => `${c.lat.toFixed(5)},${c.lng.toFixed(5)}`)
+            .join(';')
+          const existing = byGeometry.get(key)
+          if (existing) existing.label += `·${v.label}`
+          else byGeometry.set(key, { ...v })
+        }
 
         setStatus('fetching-elevation')
-        const { points: samples, cumDists, stepUsed } = resamplePolyline(routeResult.coords)
-        const elevations = await fetchElevations(samples, { signal })
+        const settled = await Promise.allSettled(
+          [...byGeometry.values()].map(async (v): Promise<AnalyzedVariant> => {
+            const { points: samples, cumDists, stepUsed } = resamplePolyline(v.route.coords)
+            const elevations = await fetchElevations(samples, { signal })
+            return { ...v, analysis: analyzeRoute(samples, cumDists, elevations, { stepUsed }) }
+          }),
+        )
         if (signal.aborted) return
 
-        setAnalysis(analyzeRoute(samples, cumDists, elevations, { stepUsed }))
+        const analyzed = settled
+          .filter((s): s is PromiseFulfilledResult<AnalyzedVariant> => s.status === 'fulfilled')
+          .map((s) => s.value)
+        if (analyzed.length === 0) {
+          throw (settled[0] as PromiseRejectedResult).reason
+        }
+
+        setVariants(analyzed)
+        // 앱 목적(평지길 찾기)에 맞게 가장 완만한 경로를 기본 선택
+        setSelectedVariant(gentlestVariantIndex(analyzed))
         setStatus('done')
       } catch (err) {
         if (isAbort(err) || signal.aborted) return
@@ -131,8 +190,8 @@ export function useRouteAnalysis(
       setStart(s)
       setEnd(e)
       setWaypoints(wps)
-      setRoute(null)
-      setAnalysis(null)
+      setVariants([])
+      setSelectedVariant(0)
       setErrorMessage(null)
 
       if (s && e) {
@@ -229,11 +288,13 @@ export function useRouteAnalysis(
     setWaypoints([])
     setPending(null)
     setLabels({ start: null, end: null })
-    setRoute(null)
-    setAnalysis(null)
+    setVariants([])
+    setSelectedVariant(0)
     setErrorMessage(null)
     setStatus('idle')
   }, [])
+
+  const selectVariant = useCallback((index: number) => setSelectedVariant(index), [])
 
   const swap = useCallback(() => {
     if (!start || !end) return
@@ -244,14 +305,20 @@ export function useRouteAnalysis(
   // 언마운트 시 진행 중인 요청 중단
   useEffect(() => abortCurrent, [])
 
+  const current = variants[selectedVariant] ?? null
+
   return {
     start,
     end,
     waypoints,
     pending,
     status,
-    route,
-    analysis,
+    route: current?.route ?? null,
+    analysis: current?.analysis ?? null,
+    variants,
+    selectedVariant,
+    gentlestVariant: variants.length ? gentlestVariantIndex(variants) : 0,
+    selectVariant,
     errorMessage,
     pointLabels: { start: labels.start?.text ?? null, end: labels.end?.text ?? null },
     handleMapClick,

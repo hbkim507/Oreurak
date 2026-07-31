@@ -10,12 +10,26 @@ export interface RouteResult {
   distanceMeters: number
 }
 
+/** 탐색 전략을 달리해 얻은 대안 경로 (완만한 길 비교용) */
+export interface RouteVariant {
+  /** 변형 식별자 (T-map searchOption 값 등) */
+  key: string
+  /** 비교 카드에 표시할 이름 (예: 추천, 최단, 계단 회피) */
+  label: string
+  route: RouteResult
+}
+
 export interface RouteProvider {
   id: 'osrm' | 'tmap'
   /** 에러 메시지 등에 쓰이는 표시 이름 */
   name: string
   /** points: [출발, ...경유, 도착] — 최소 2개 */
   getRoute(points: LngLat[], opts?: { signal?: AbortSignal }): Promise<RouteResult>
+  /**
+   * 서로 다른 탐색 전략으로 대안 경로들을 구한다 (완만한 길 비교용).
+   * 미구현 시 getRoute 단일 경로만 사용된다.
+   */
+  getRouteVariants?(points: LngLat[], opts?: { signal?: AbortSignal }): Promise<RouteVariant[]>
 }
 
 export interface SamplePoint {
