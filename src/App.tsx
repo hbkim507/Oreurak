@@ -35,7 +35,7 @@ export function App() {
       <header className="top-bar">
         <span className="brand-logo">⛰️</span>
         <div className="top-bar-title">
-          <h1>오르락</h1>
+          <h1>미리길</h1>
           <span className="brand-tagline">걷기·차량 경로 도우미</span>
         </div>
       </header>
