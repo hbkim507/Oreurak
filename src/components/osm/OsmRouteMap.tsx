@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import {
   Circle,
   MapContainer,
@@ -14,6 +14,7 @@ import 'leaflet/dist/leaflet.css'
 import type { LngLat, PointKind, RouteAnalysis } from '../../types'
 import { SLOPE_COLORS, groupSegmentsByBucket } from '../../lib/analysis'
 import { useMyLocation } from '../../hooks/useMyLocation'
+import { visibleCenterOffset } from '../../lib/mapViewport'
 
 const SEOUL_CENTER: [number, number] = [37.5665, 126.978]
 
@@ -48,9 +49,31 @@ const myLocationIcon = L.divIcon({
   iconAnchor: [8, 8],
 })
 
-/** 현위치 파란 점 + 정확도 원 — 카메라 이동(FitRoute/PanToPoint)에는 관여하지 않음 */
-function MyLocationMarker() {
+/**
+ * 현위치 파란 점 + 정확도 원.
+ * centerOnFirstFix가 참이면(경로·지점이 없는 첫 화면) 첫 위치 fix 시 현위치로
+ * 센터링한다. 판단은 첫 fix 한 번만 — 이후 갱신은 카메라를 건드리지 않고,
+ * 경로 표시 후에는 FitRoute/PanToPoint가 카메라를 담당한다.
+ */
+function MyLocationMarker({ centerOnFirstFix }: { centerOnFirstFix: boolean }) {
   const myLoc = useMyLocation()
+  const map = useMap()
+  const allowCenterRef = useRef(centerOnFirstFix)
+  allowCenterRef.current = centerOnFirstFix
+  const centerDecidedRef = useRef(false)
+
+  useEffect(() => {
+    if (!myLoc || centerDecidedRef.current) return
+    centerDecidedRef.current = true
+    if (allowCenterRef.current) {
+      // 플로팅 UI에 가리지 않는 가시 영역의 중앙에 현위치가 오도록 오프셋
+      const { dx, dy } = visibleCenterOffset()
+      const zoom = 15
+      const target = map.project([myLoc.point.lat, myLoc.point.lng], zoom).add([dx, dy])
+      map.setView(map.unproject(target, zoom), zoom)
+    }
+  }, [myLoc, map])
+
   if (!myLoc) return null
   return (
     <>
@@ -130,17 +153,23 @@ function PanToPoint({
   start,
   end,
   analysis,
+  sheetCollapsed,
 }: {
   start: LngLat | null
   end: LngLat | null
   analysis: RouteAnalysis | null
+  sheetCollapsed: boolean
 }) {
   const map = useMap()
   useEffect(() => {
     if (analysis) return // 분석 완료 시엔 FitRoute가 담당
     const target = end ?? start
-    if (target) map.panTo([target.lat, target.lng])
-  }, [start, end, analysis, map])
+    if (!target) return
+    // 플로팅 UI에 가리지 않는 가시 영역의 중앙에 지점이 오도록 오프셋
+    const { dx, dy } = visibleCenterOffset()
+    const pt = map.project([target.lat, target.lng]).add([dx, dy])
+    map.panTo(map.unproject(pt))
+  }, [start, end, analysis, sheetCollapsed, map])
   return null
 }
 
@@ -168,8 +197,8 @@ export function OsmRouteMap({
       />
       <ClickHandler onMapClick={onMapClick} />
       <FitRoute analysis={analysis} altRoutes={altRoutes} sheetCollapsed={sheetCollapsed} />
-      <PanToPoint start={start} end={end} analysis={analysis} />
-      <MyLocationMarker />
+      <PanToPoint start={start} end={end} analysis={analysis} sheetCollapsed={sheetCollapsed} />
+      <MyLocationMarker centerOnFirstFix={!start && !end && !analysis} />
 
       {start && <Marker position={[start.lat, start.lng]} icon={startIcon} />}
       {end && <Marker position={[end.lat, end.lng]} icon={endIcon} />}

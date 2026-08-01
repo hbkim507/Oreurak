@@ -3,6 +3,7 @@ import type { LngLat } from '../../types'
 import type { RankedCandidate } from '../../hooks/useDetourAnalysis'
 import { PIN_Y_ANCHOR, SEOUL_CENTER, chooserEl, pinEl, swallowMapEvents } from './overlays'
 import { useMyLocationOverlay } from './useMyLocationOverlay'
+import { visibleCenterOffset } from '../../lib/mapViewport'
 
 /* Kakao SDK는 전역 객체로 제공되어 타입 정의가 없으므로 any로 다룬다. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -78,8 +79,9 @@ export function DriveMap({
     mapRef.current = map
   }, [])
 
-  // 현위치 파란 점 상시 표시 — overlaysRef 재생성 루프와 분리해 관리
-  useMyLocationOverlay(mapRef)
+  // 현위치 파란 점 상시 표시 — overlaysRef 재생성 루프와 분리해 관리.
+  // 경로·지점이 없을 때(첫 화면)는 첫 위치 fix 시 현위치로 센터링.
+  useMyLocationOverlay(mapRef, !start && !end && !baseRoute)
 
   // 마커·폴리라인·선택 팝업 다시 그리기
   useEffect(() => {
@@ -206,8 +208,13 @@ export function DriveMap({
       }
     } else {
       // (검색 등으로) 지점만 지정된 단계에서는 해당 위치로 이동
+      // — 플로팅 UI에 가리지 않는 가시 영역의 중앙에 오도록 오프셋
       const target = end ?? start
-      if (target) map.panTo(new kakao.maps.LatLng(target.lat, target.lng))
+      if (target) {
+        map.setCenter(new kakao.maps.LatLng(target.lat, target.lng))
+        const { dx, dy } = visibleCenterOffset()
+        if (dx || dy) map.panBy(dx, dy)
+      }
     }
   }, [start, end, baseRoute, viaRoute, candidates, sheetCollapsed])
 

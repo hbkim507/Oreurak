@@ -46,10 +46,6 @@ export function AnalysisSidebar({ ra, collapsed, onToggleCollapsed, banner, sear
         </>
       )}
       <footer className="sidebar-footer">
-        <p className="disclaimer">
-          본 서비스는 경로별 오르막길 경사도 정보를 제공하는 개인 프로젝트이며, 금융 앱
-          &lsquo;오르락&rsquo;과 무관합니다.
-        </p>
         지도·검색 데이터 ©{' '}
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
           OpenStreetMap
