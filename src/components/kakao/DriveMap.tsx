@@ -81,7 +81,7 @@ export function DriveMap({
 
   // 현위치 파란 점 상시 표시 — overlaysRef 재생성 루프와 분리해 관리.
   // 경로·지점이 없을 때(첫 화면)는 첫 위치 fix 시 현위치로 센터링.
-  useMyLocationOverlay(mapRef, !start && !end && !baseRoute)
+  useMyLocationOverlay(mapRef, !start && !end && !baseRoute, sheetCollapsed)
 
   // 마커·폴리라인·선택 팝업 다시 그리기
   useEffect(() => {
@@ -212,7 +212,7 @@ export function DriveMap({
       const target = end ?? start
       if (target) {
         map.setCenter(new kakao.maps.LatLng(target.lat, target.lng))
-        const { dx, dy } = visibleCenterOffset()
+        const { dx, dy } = visibleCenterOffset(sheetCollapsed)
         if (dx || dy) map.panBy(dx, dy)
       }
     }

@@ -3,6 +3,7 @@ import type { UseRouteAnalysisResult } from '../hooks/useRouteAnalysis'
 import { ControlBar } from './ControlBar'
 import { StatusMessage } from './StatusMessage'
 import { RouteVariantPicker } from './RouteVariantPicker'
+import { PersonaGradePanel } from './PersonaGradePanel'
 import { StatsPanel } from './StatsPanel'
 import { ElevationChart } from './ElevationChart'
 
@@ -38,9 +39,15 @@ export function AnalysisSidebar({ ra, collapsed, onToggleCollapsed, banner, sear
         selected={ra.selectedVariant}
         gentlest={ra.gentlestVariant}
         onSelect={ra.selectVariant}
+        persona={ra.persona}
       />
       {ra.analysis && (
         <>
+          <PersonaGradePanel
+            analysis={ra.analysis}
+            selected={ra.persona}
+            onSelect={ra.setPersona}
+          />
           <StatsPanel analysis={ra.analysis} />
           <ElevationChart analysis={ra.analysis} />
         </>

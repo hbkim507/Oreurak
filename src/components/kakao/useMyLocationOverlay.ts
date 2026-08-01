@@ -16,12 +16,18 @@ import { visibleCenterOffset } from '../../lib/mapViewport'
  * 센터링 기준은 컨테이너 전체가 아니라 플로팅 UI(좌측 카드/바텀시트)를
  * 제외한 가시 영역의 중앙 (visibleCenterOffset).
  */
-export function useMyLocationOverlay(mapRef: RefObject<any>, centerOnFirstFix = false) {
+export function useMyLocationOverlay(
+  mapRef: RefObject<any>,
+  centerOnFirstFix = false,
+  sheetCollapsed = false,
+) {
   const myLoc = useMyLocation()
   const dotRef = useRef<any>(null)
   const circleRef = useRef<any>(null)
   const allowCenterRef = useRef(centerOnFirstFix)
   allowCenterRef.current = centerOnFirstFix
+  const sheetCollapsedRef = useRef(sheetCollapsed)
+  sheetCollapsedRef.current = sheetCollapsed
   const centerDecidedRef = useRef(false)
 
   useEffect(() => {
@@ -71,7 +77,7 @@ export function useMyLocationOverlay(mapRef: RefObject<any>, centerOnFirstFix = 
       centerDecidedRef.current = true
       if (allowCenterRef.current) {
         map.setCenter(pos)
-        const { dx, dy } = visibleCenterOffset()
+        const { dx, dy } = visibleCenterOffset(sheetCollapsedRef.current)
         if (dx || dy) map.panBy(dx, dy)
       }
     }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   LngLat,
+  Persona,
   PointKind,
   RouteAnalysis,
   RouteProvider,
@@ -63,6 +64,9 @@ export interface UseRouteAnalysisResult {
   /** variants 중 '가장 완만' 인덱스 (비교 배지용) */
   gentlestVariant: number
   selectVariant(index: number): void
+  /** 강조 중인 이용 유형 (휠체어/유모차/러닝) — null이면 선택 없음 */
+  persona: Persona | null
+  setPersona(p: Persona | null): void
   errorMessage: string | null
   pointLabels: PointLabels
   handleMapClick(p: LngLat): void
@@ -106,6 +110,8 @@ export function useRouteAnalysis(
   const [status, setStatus] = useState<AnalysisStatus>('idle')
   const [variants, setVariants] = useState<AnalyzedVariant[]>([])
   const [selectedVariant, setSelectedVariant] = useState(0)
+  // 이용 유형 선택 — 경로 상태가 아니라 이용자 특성이므로 reset()에서 초기화하지 않음
+  const [persona, setPersona] = useState<Persona | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const abortRef = useRef<AbortController | null>(null)
@@ -319,6 +325,8 @@ export function useRouteAnalysis(
     selectedVariant,
     gentlestVariant: variants.length ? gentlestVariantIndex(variants) : 0,
     selectVariant,
+    persona,
+    setPersona,
     errorMessage,
     pointLabels: { start: labels.start?.text ?? null, end: labels.end?.text ?? null },
     handleMapClick,

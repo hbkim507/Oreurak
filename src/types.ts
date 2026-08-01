@@ -64,6 +64,20 @@ export interface SlopeSegment {
 
 export type DifficultyLevel = 0 | 1 | 2 | 3 | 4
 
+/** 이용 유형 — 유형별 난이도 판정 대상 */
+export type Persona = 'wheelchair' | 'stroller' | 'running'
+
+/** 이용 유형별 3단계 등급 */
+export type PersonaGradeLevel = 'ok' | 'caution' | 'hard'
+
+export interface PersonaGrade {
+  level: PersonaGradeLevel
+  /** 가능 / 주의 / 어려움 */
+  label: string
+  /** 판정 근거 — 가장 나쁜 기준과 측정값 (예: '지속 경사 9.2%') */
+  reason: string
+}
+
 export interface RouteAnalysis {
   samples: SamplePoint[]
   segments: SlopeSegment[]
@@ -84,6 +98,8 @@ export interface RouteAnalysis {
   /** Tobler 도보 함수 기반 예상 소요 시간 (초) */
   estimatedSeconds: number
   difficulty: { level: DifficultyLevel; label: string }
+  /** 휠체어/유모차/러닝 이용 유형별 3단계 등급 */
+  personaGrades: Record<Persona, PersonaGrade>
   /** 한국어 사용자 안내 (예: 장거리 표본 간격 경고) */
   warnings: string[]
 }

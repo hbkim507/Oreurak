@@ -55,11 +55,19 @@ const myLocationIcon = L.divIcon({
  * 센터링한다. 판단은 첫 fix 한 번만 — 이후 갱신은 카메라를 건드리지 않고,
  * 경로 표시 후에는 FitRoute/PanToPoint가 카메라를 담당한다.
  */
-function MyLocationMarker({ centerOnFirstFix }: { centerOnFirstFix: boolean }) {
+function MyLocationMarker({
+  centerOnFirstFix,
+  sheetCollapsed,
+}: {
+  centerOnFirstFix: boolean
+  sheetCollapsed: boolean
+}) {
   const myLoc = useMyLocation()
   const map = useMap()
   const allowCenterRef = useRef(centerOnFirstFix)
   allowCenterRef.current = centerOnFirstFix
+  const sheetCollapsedRef = useRef(sheetCollapsed)
+  sheetCollapsedRef.current = sheetCollapsed
   const centerDecidedRef = useRef(false)
 
   useEffect(() => {
@@ -67,7 +75,7 @@ function MyLocationMarker({ centerOnFirstFix }: { centerOnFirstFix: boolean }) {
     centerDecidedRef.current = true
     if (allowCenterRef.current) {
       // 플로팅 UI에 가리지 않는 가시 영역의 중앙에 현위치가 오도록 오프셋
-      const { dx, dy } = visibleCenterOffset()
+      const { dx, dy } = visibleCenterOffset(sheetCollapsedRef.current)
       const zoom = 15
       const target = map.project([myLoc.point.lat, myLoc.point.lng], zoom).add([dx, dy])
       map.setView(map.unproject(target, zoom), zoom)
@@ -166,7 +174,7 @@ function PanToPoint({
     const target = end ?? start
     if (!target) return
     // 플로팅 UI에 가리지 않는 가시 영역의 중앙에 지점이 오도록 오프셋
-    const { dx, dy } = visibleCenterOffset()
+    const { dx, dy } = visibleCenterOffset(sheetCollapsed)
     const pt = map.project([target.lat, target.lng]).add([dx, dy])
     map.panTo(map.unproject(pt))
   }, [start, end, analysis, sheetCollapsed, map])
@@ -198,7 +206,10 @@ export function OsmRouteMap({
       <ClickHandler onMapClick={onMapClick} />
       <FitRoute analysis={analysis} altRoutes={altRoutes} sheetCollapsed={sheetCollapsed} />
       <PanToPoint start={start} end={end} analysis={analysis} sheetCollapsed={sheetCollapsed} />
-      <MyLocationMarker centerOnFirstFix={!start && !end && !analysis} />
+      <MyLocationMarker
+        centerOnFirstFix={!start && !end && !analysis}
+        sheetCollapsed={sheetCollapsed}
+      />
 
       {start && <Marker position={[start.lat, start.lng]} icon={startIcon} />}
       {end && <Marker position={[end.lat, end.lng]} icon={endIcon} />}
