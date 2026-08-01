@@ -9,6 +9,7 @@ import { ApiKeyGuide } from '../components/kakao/ApiKeyGuide'
 import { AnalysisSidebar } from '../components/AnalysisSidebar'
 import { SearchPanel } from '../components/SearchPanel'
 import { SlopeLegend } from '../components/SlopeLegend'
+import { PersonaControl } from '../components/PersonaControl'
 
 export function TmapPage() {
   const kakaoStatus = useKakaoLoader()
@@ -94,6 +95,9 @@ export function TmapPage() {
         />
         <div className="map-legend-float">
           <SlopeLegend />
+        </div>
+        <div className="map-persona-float">
+          <PersonaControl selected={ra.persona} onSelect={ra.setPersona} />
         </div>
       </div>
       <AnalysisSidebar

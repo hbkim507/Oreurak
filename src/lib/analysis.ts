@@ -1,6 +1,9 @@
 import type {
   DifficultyLevel,
   LngLat,
+  Persona,
+  PersonaGrade,
+  PersonaGradeLevel,
   RouteAnalysis,
   SamplePoint,
   SlopeBucket,
@@ -36,6 +39,93 @@ export const DIFFICULTY_COLORS: Record<DifficultyLevel, string> = {
   2: '#f2b90d',
   3: '#f07f13',
   4: '#e0342b',
+}
+
+export const PERSONAS: Persona[] = ['wheelchair', 'stroller', 'running']
+
+export const PERSONA_LABELS: Record<Persona, string> = {
+  wheelchair: '휠체어',
+  stroller: '유모차',
+  running: '러닝',
+}
+
+export const PERSONA_ICONS: Record<Persona, string> = {
+  wheelchair: '♿',
+  stroller: '👶',
+  running: '🏃',
+}
+
+export const PERSONA_GRADE_LABELS: Record<PersonaGradeLevel, string> = {
+  ok: '가능',
+  caution: '주의',
+  hard: '어려움',
+}
+
+export const PERSONA_GRADE_COLORS: Record<PersonaGradeLevel, string> = {
+  ok: '#22a559',
+  caution: '#f2b90d',
+  hard: '#e0342b',
+}
+
+/** 기준별 [가능 상한, 주의 상한) — 상한 이상이면 다음 단계 */
+interface PersonaThresholds {
+  sustained: [number, number]
+  maxSlope: [number, number]
+  ascent: [number, number]
+}
+
+/**
+ * 휠체어 지속 경사 5%는 ADA/BF 인증 접근로 한계, 8% ≈ 경사로 최대 기준(1/12).
+ * 유모차는 그 중간, 러닝 15%는 기존 verySteep 버킷 경계와 정렬.
+ */
+export const PERSONA_THRESHOLDS: Record<Persona, PersonaThresholds> = {
+  wheelchair: { sustained: [5, 8], maxSlope: [8, 12], ascent: [20, 60] },
+  stroller: { sustained: [6, 10], maxSlope: [12, 18], ascent: [40, 100] },
+  running: { sustained: [10, 15], maxSlope: [18, 25], ascent: [150, 400] },
+}
+
+function gradeLevel(value: number, [okMax, cautionMax]: [number, number]): PersonaGradeLevel {
+  if (value < okMax) return 'ok'
+  if (value < cautionMax) return 'caution'
+  return 'hard'
+}
+
+const GRADE_ORDER: Record<PersonaGradeLevel, number> = { ok: 0, caution: 1, hard: 2 }
+
+export function gradeForPersona(
+  m: { maxSustainedSlopePercent: number; maxSlopePercent: number; totalAscent: number },
+  persona: Persona,
+): PersonaGrade {
+  const t = PERSONA_THRESHOLDS[persona]
+  const criteria: { level: PersonaGradeLevel; reason: string }[] = [
+    {
+      level: gradeLevel(m.maxSustainedSlopePercent, t.sustained),
+      reason: `지속 경사 ${m.maxSustainedSlopePercent.toFixed(1)}%`,
+    },
+    {
+      level: gradeLevel(m.maxSlopePercent, t.maxSlope),
+      reason: `최대 경사 ${m.maxSlopePercent.toFixed(1)}%`,
+    },
+    {
+      level: gradeLevel(m.totalAscent, t.ascent),
+      reason: `총 오르막 ${Math.round(m.totalAscent)}m`,
+    },
+  ]
+  // 가장 나쁜 기준이 최종 등급이자 판정 근거
+  const worst = criteria.reduce((a, b) => (GRADE_ORDER[b.level] > GRADE_ORDER[a.level] ? b : a))
+  return { level: worst.level, label: PERSONA_GRADE_LABELS[worst.level], reason: worst.reason }
+}
+
+function gradeAllPersonas(m: {
+  maxSustainedSlopePercent: number
+  maxSlopePercent: number
+  totalAscent: number
+}): Record<Persona, PersonaGrade> {
+  return {
+    wheelchair: gradeForPersona(m, 'wheelchair'),
+    stroller: gradeForPersona(m, 'stroller'),
+    running: gradeForPersona(m, 'running'),
+  }
 }
 
 export function classifySlope(slopePercent: number): SlopeBucket {
@@ -181,6 +271,11 @@ export function analyzeRoute(
     maxElevation: elevations.length ? Math.max(...elevations) : 0,
     estimatedSeconds,
     difficulty: { level, label: DIFFICULTY_LABELS[level] },
+    personaGrades: gradeAllPersonas({
+      maxSustainedSlopePercent: sustained,
+      maxSlopePercent: maxAbsPercent,
+      totalAscent,
+    }),
     warnings,
   }
 }

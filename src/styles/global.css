@@ -196,6 +196,59 @@ body {
   margin-bottom: 6px;
 }
 
+/* ---------- 이용 유형(휠체어/유모차/러닝) 지도 컨트롤 ---------- */
+.map-persona-float {
+  position: absolute;
+  z-index: 1100;
+  top: 14px;
+  right: 14px;
+}
+
+.persona-control {
+  display: flex;
+  flex-direction: column;
+  background: rgba(255, 255, 255, 0.97);
+  border-radius: 10px;
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+
+.persona-control-btn {
+  width: 46px;
+  padding: 8px 0 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.persona-control-btn + .persona-control-btn {
+  border-top: 1px solid var(--color-border);
+}
+
+.persona-control-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.persona-control-name {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text-sub);
+}
+
+.persona-control-btn.active {
+  background: var(--brand-soft);
+}
+
+.persona-control-btn.active .persona-control-name {
+  color: var(--brand-dark);
+}
+
 /* ---------- 모바일: 하단 시트 ---------- */
 @media (max-width: 900px) {
   .sidebar {
@@ -239,6 +292,13 @@ body {
     bottom: auto;
     top: 12px;
     right: 12px;
+  }
+
+  /* 범례가 우상단으로 오므로 이용 유형 컨트롤은 좌상단으로 */
+  .map-persona-float {
+    top: 12px;
+    left: 12px;
+    right: auto;
   }
 }
 
@@ -544,6 +604,72 @@ body {
 .variant-difficulty {
   font-size: 11px;
   font-weight: 700;
+}
+
+.variant-persona {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ---------- 이용 유형별 난이도 카드 ---------- */
+.persona-panel h2 {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.persona-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.persona-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 12px;
+  background: #fff;
+  padding: 10px;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.persona-card:hover {
+  border-color: var(--brand-border);
+}
+
+.persona-card.selected {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.persona-card-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.persona-grade-badge {
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.persona-basis {
+  font-size: 10px;
+  color: var(--color-text-sub);
+  line-height: 1.4;
 }
 
 /* ---------- 통계 패널 ---------- */

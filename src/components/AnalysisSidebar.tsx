@@ -3,6 +3,7 @@ import type { UseRouteAnalysisResult } from '../hooks/useRouteAnalysis'
 import { ControlBar } from './ControlBar'
 import { StatusMessage } from './StatusMessage'
 import { RouteVariantPicker } from './RouteVariantPicker'
+import { PersonaGradePanel } from './PersonaGradePanel'
 import { StatsPanel } from './StatsPanel'
 import { ElevationChart } from './ElevationChart'
 
@@ -38,18 +39,20 @@ export function AnalysisSidebar({ ra, collapsed, onToggleCollapsed, banner, sear
         selected={ra.selectedVariant}
         gentlest={ra.gentlestVariant}
         onSelect={ra.selectVariant}
+        persona={ra.persona}
       />
       {ra.analysis && (
         <>
+          <PersonaGradePanel
+            analysis={ra.analysis}
+            selected={ra.persona}
+            onSelect={ra.setPersona}
+          />
           <StatsPanel analysis={ra.analysis} />
           <ElevationChart analysis={ra.analysis} />
         </>
       )}
       <footer className="sidebar-footer">
-        <p className="disclaimer">
-          본 서비스는 경로별 오르막길 경사도 정보를 제공하는 개인 프로젝트이며, 금융 앱
-          &lsquo;오르락&rsquo;과 무관합니다.
-        </p>
         지도·검색 데이터 ©{' '}
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
           OpenStreetMap
